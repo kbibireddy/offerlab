@@ -1181,7 +1181,7 @@
         <div>
           <p class="eyebrow">Scenario explorer</p>
           <h2>Compare compensation combinations</h2>
-          <p class="intro">Choose a minimum, maximum, and increment for base salary, initial equity grant, and Year 1 signing bonus. Equity is a total grant; Year 1 stock equals grant × Year 1 vesting share. Prefer Annualized TC when comparing with Levels.fyi-style quotes.</p>
+          <p class="intro">Sweep base salary, equity grant, and Year 1 signing bonus to find packages near your target.</p>
         </div>
       </div>
 
@@ -1209,12 +1209,12 @@
       </div>
 
       <div class="scenario-options">
-        <label>Compare against target using
+        <label>Match packages by
           <div class="input-wrap">
             <select id="scenarioMetric">
-              <option value="annualized">Annualized TC (Levels-style)</option>
-              <option value="year1">Year 1 cash + vested equity</option>
-              <option value="fourYear">Four-year average received</option>
+              <option value="annualized">Typical yearly pay</option>
+              <option value="year1">First-year total</option>
+              <option value="fourYear">4-year average</option>
             </select>
           </div>
         </label>
@@ -1224,7 +1224,7 @@
         <button class="start-button" id="scenarioStart" type="button">Run scenarios</button>
       </div>
       <p class="scenario-error" id="scenarioError" role="alert"></p>
-      <p class="helper" id="scenarioAssumptions">Annualized TC = Year 1 base + bonus + equity grant ÷ vesting years (Levels-style; excludes signing bonus). Year 1 / four-year averages use actual vested equity and include refresh, other cash, and Year 2–4 signing bonuses from the Compensation tab.</p>
+      <p class="helper" id="scenarioAssumptions">Typical yearly pay spreads the equity grant evenly across vesting years and ignores signing bonus.</p>
 
       <div class="scenario-results" id="scenarioResults">
         <div class="scenario-summary">
@@ -1270,7 +1270,7 @@
                 <th scope="col"><button class="sort-button" data-sort="annualizedEquity" type="button">Annual equity</button></th>
                 <th scope="col"><button class="sort-button" data-sort="year1Equity" type="button">Year 1 equity vest</button></th>
                 <th scope="col"><button class="sort-button" data-sort="signon" type="button">Year 1 signing bonus</button></th>
-                <th scope="col"><button class="sort-button" data-sort="total" id="scenarioMetricHeading" type="button">Annualized TC</button></th>
+                <th scope="col"><button class="sort-button" data-sort="total" id="scenarioMetricHeading" type="button">Typical yearly pay</button></th>
                 <th scope="col"><button class="sort-button" data-sort="difference" type="button">Difference from target</button></th>
               </tr>
             </thead>
@@ -1545,9 +1545,14 @@
         return result;
       }, { below: 0, within: 0, above: 0 });
       const metricLabels = {
-        annualized: "Annualized TC",
-        year1: "Year 1 cash + vested equity",
+        annualized: "Typical yearly pay",
+        year1: "First-year total",
         fourYear: "4-year average"
+      };
+      const metricHints = {
+        annualized: "Typical yearly pay = Year 1 base + bonus + equity ÷ vesting years. Signing bonus is left out.",
+        year1: "First-year total is everything paid or vesting in Year 1, including signing bonus.",
+        fourYear: "4-year average is cash received across years 1–4, including signing, refresh, and other cash."
       };
 
       $("#scenarioTested").textContent = state.scenarios.length.toLocaleString();
@@ -1555,17 +1560,16 @@
       $("#scenarioWithin").textContent = counts.within.toLocaleString();
       $("#scenarioAbove").textContent = counts.above.toLocaleString();
       $("#scenarioMetricHeading").textContent = metricLabels[state.metric];
+      $("#scenarioAssumptions").textContent = metricHints[state.metric];
 
       const carryIn = state.scenarios[0]?.carryIn;
       const carryParts = [];
-      if (carryIn?.laterSignon) carryParts.push(`${compactMoney(carryIn.laterSignon)} Year 2–4 signing`);
+      if (carryIn?.laterSignon) carryParts.push(`${compactMoney(carryIn.laterSignon)} later signing`);
       if (carryIn?.refreshTotal) carryParts.push(`${compactMoney(carryIn.refreshTotal)} refresh`);
       if (carryIn?.otherCashTotal) carryParts.push(`${compactMoney(carryIn.otherCashTotal)} other cash`);
-      $("#scenarioCarryInNote").textContent = carryParts.length
-        ? `Multi-year averages also include Compensation-tab carry-in: ${carryParts.join(", ")}.`
-        : state.metric === "annualized"
-          ? "Annualized TC excludes signing bonus, refresh, and other cash so it matches Levels-style quotes."
-          : "No Year 2–4 signing, refresh, or other cash is set on the Compensation tab.";
+      $("#scenarioCarryInNote").textContent = state.metric === "fourYear" && carryParts.length
+        ? `This average also includes: ${carryParts.join(", ")}.`
+        : "";
 
       renderScenarioTable(state);
       $("#scenarioResults").classList.add("visible");
@@ -1855,7 +1859,17 @@
       input.addEventListener("input", () => invalidateScenarioResults("Compensation inputs changed. Run the scenarios again to refresh the results."));
     });
     $$(".scenario-config input, #scenarioMetric, #scenarioTolerance").forEach((input) => {
-      input.addEventListener("input", () => invalidateScenarioResults("Scenario settings changed. Run the scenarios again to refresh the results."));
+      input.addEventListener("input", () => {
+        if (input.id === "scenarioMetric") {
+          const hints = {
+            annualized: "Typical yearly pay = Year 1 base + bonus + equity ÷ vesting years. Signing bonus is left out.",
+            year1: "First-year total is everything paid or vesting in Year 1, including signing bonus.",
+            fourYear: "4-year average is cash received across years 1–4, including signing, refresh, and other cash."
+          };
+          $("#scenarioAssumptions").textContent = hints[input.value] || "";
+        }
+        invalidateScenarioResults("Scenario settings changed. Run the scenarios again to refresh the results.");
+      });
     });
     window.addEventListener("resize", () => {
       if (lastScenarioState) {
