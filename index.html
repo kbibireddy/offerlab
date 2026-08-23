@@ -1314,7 +1314,7 @@
         <div class="scenario-charts">
           <div class="scenario-chart">
             <h3>Compensation distribution</h3>
-            <p class="helper">Bars show how many packages land in each pay range. Color shows what dominates: equity, base, or cash (signing). Click a color segment to filter the table to that mix.</p>
+            <p class="helper">Bars show how many packages land in each pay range. Color shows what dominates: equity, base, or cash (signing). The green band marks the within-target range. Click a color segment to filter the table to that mix.</p>
             <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a color segment to filter the table."></canvas>
             <div class="scenario-legend">
               <span><i class="equity"></i>Equity maxed</span>
@@ -1609,7 +1609,10 @@
       scenarioView.selectedBin = null;
       scenarioView.limit = 20;
       lastScenarioState = { scenarios, target: input.target, lower, upper, metric: config.metric };
-      $("#scenarioHistogram").setAttribute("aria-label", "Compensation distribution. Select a color segment to filter the table.");
+      $("#scenarioHistogram").setAttribute(
+        "aria-label",
+        `Compensation distribution with within-target band from ${money(lower)} to ${money(upper)}. Select a color segment to filter the table.`
+      );
       renderScenarioResults(lastScenarioState);
     }
 
@@ -1723,7 +1726,7 @@
     function drawScenarioHistogram(state) {
       const canvas = $("#scenarioHistogram");
       const { context, width, height } = canvasContext(canvas, 340);
-      const padding = { top: 12, right: 12, bottom: 34, left: 42 };
+      const padding = { top: 28, right: 12, bottom: 34, left: 42 };
       const plotWidth = width - padding.left - padding.right;
       const plotHeight = height - padding.top - padding.bottom;
       const histogram = buildHistogramBins(state.scenarios, 24, "mix");
@@ -1732,6 +1735,22 @@
       const largest = Math.max(...bins.map((bin) => bin.total), 1);
       const barWidth = plotWidth / binCount;
       const segments = [];
+      const valueToX = (value) => {
+        if (max === min) return padding.left + plotWidth / 2;
+        const ratio = (value - min) / (max - min);
+        return padding.left + Math.min(1, Math.max(0, ratio)) * plotWidth;
+      };
+
+      // CloudWatch-style within-target region (drawn under the bars).
+      const bandVisible = Number.isFinite(state.lower) && Number.isFinite(state.upper) && state.upper >= min && state.lower <= max;
+      let bandLeft = null;
+      let bandRight = null;
+      if (bandVisible) {
+        bandLeft = valueToX(Math.max(state.lower, min));
+        bandRight = valueToX(Math.min(state.upper, max));
+        context.fillStyle = "rgba(38, 118, 91, 0.11)";
+        context.fillRect(bandLeft, padding.top, Math.max(0, bandRight - bandLeft), plotHeight);
+      }
 
       const colors = { equity: "#4f76a8", base: "#26765b", cash: "#d7a53d" };
       bins.forEach((bin, index) => {
@@ -1769,13 +1788,30 @@
       histogramGeometry = { min, max, binWidth, binCount, padding, barWidth, plotWidth, plotHeight, segments };
 
       context.globalAlpha = 1;
+      if (bandVisible && bandLeft != null && bandRight != null) {
+        drawWithinTargetMarkers(context, {
+          left: bandLeft,
+          right: bandRight,
+          top: padding.top,
+          bottom: padding.top + plotHeight,
+          plotLeft: padding.left,
+          plotRight: padding.left + plotWidth,
+          lowerLabel: compactMoney(state.lower),
+          upperLabel: compactMoney(state.upper),
+          narrow: bandRight - bandLeft < 120
+        });
+      }
+
       context.strokeStyle = "#d9d8cf";
+      context.setLineDash([]);
+      context.lineWidth = 1;
       context.beginPath();
       context.moveTo(padding.left, padding.top + plotHeight);
       context.lineTo(width - padding.right, padding.top + plotHeight);
       context.stroke();
       context.fillStyle = "#66736b";
       context.font = "11px system-ui";
+      context.textBaseline = "alphabetic";
       const tickCount = max === min ? 1 : width < 420 ? 3 : 5;
       for (let index = 0; index < tickCount; index++) {
         const ratio = tickCount === 1 ? .5 : index / (tickCount - 1);
@@ -1791,6 +1827,75 @@
       context.textAlign = "right";
       context.fillText(largest.toLocaleString(), padding.left - 6, padding.top + 5);
       context.fillText("0", padding.left - 6, padding.top + plotHeight + 4);
+    }
+
+    function drawWithinTargetMarkers(context, band) {
+      const { left, right, top, bottom, plotLeft, plotRight, lowerLabel, upperLabel, narrow } = band;
+      const lineColor = "#1f6b52";
+      const labelFill = "rgba(255, 253, 248, 0.96)";
+
+      context.save();
+      context.strokeStyle = lineColor;
+      context.lineWidth = 1.5;
+      context.setLineDash([5, 4]);
+      [left, right].forEach((x) => {
+        context.beginPath();
+        context.moveTo(x, top);
+        context.lineTo(x, bottom);
+        context.stroke();
+      });
+      context.setLineDash([]);
+
+      // Top rail connecting the bounds, CloudWatch annotation style.
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(left, top);
+      context.lineTo(right, top);
+      context.stroke();
+
+      const drawLabel = (text, x, align) => {
+        context.font = "700 10px \"Source Sans 3\", system-ui, sans-serif";
+        const boxWidth = context.measureText(text).width + 10;
+        const boxHeight = 17;
+        let boxX = align === "left" ? x + 4 : align === "right" ? x - boxWidth - 4 : x - boxWidth / 2;
+        boxX = Math.min(Math.max(boxX, plotLeft), plotRight - boxWidth);
+        const boxY = top - 22;
+        context.fillStyle = labelFill;
+        context.strokeStyle = lineColor;
+        context.lineWidth = 1;
+        if (typeof context.roundRect === "function") {
+          context.beginPath();
+          context.roundRect(boxX, boxY, boxWidth, boxHeight, 4);
+          context.fill();
+          context.stroke();
+        } else {
+          context.fillRect(boxX, boxY, boxWidth, boxHeight);
+          context.strokeRect(boxX, boxY, boxWidth, boxHeight);
+        }
+        context.fillStyle = lineColor;
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillText(text, boxX + 5, boxY + boxHeight / 2);
+      };
+
+      if (narrow) {
+        drawLabel(lowerLabel, left, "left");
+        drawLabel(upperLabel, right, "right");
+      } else {
+        drawLabel(lowerLabel, left, "center");
+        drawLabel(upperLabel, right, "center");
+        const mid = (left + right) / 2;
+        context.font = "750 10px \"Source Sans 3\", system-ui, sans-serif";
+        const title = "Within target";
+        const titleWidth = context.measureText(title).width;
+        if (right - left > titleWidth + 24) {
+          context.fillStyle = "rgba(31, 107, 82, 0.82)";
+          context.textAlign = "center";
+          context.textBaseline = "top";
+          context.fillText(title, mid, top + 4);
+        }
+      }
+      context.restore();
     }
 
     function selectHistogramBin(index, mix = null) {
