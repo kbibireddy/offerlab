@@ -265,7 +265,7 @@
 
     .fields {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 12px;
       margin-top: 14px;
     }
@@ -476,7 +476,7 @@
     .target-line .input-wrap { margin: 0; }
     .target-line .input-wrap span { left: 7px; }
 
-    .chart-panel, .table-panel, .insight-panel { padding: 22px; }
+    .chart-panel, .table-panel { padding: 22px; }
 
     .panel-head {
       display: flex;
@@ -513,7 +513,7 @@
 
     .chart {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 13px;
       height: 280px;
       padding-top: 18px;
@@ -556,7 +556,7 @@
 
     .chart-years {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 13px;
       padding-top: 9px;
       color: var(--muted);
@@ -591,24 +591,6 @@
     td { font-size: .84rem; }
     tr:last-child td { border: 0; }
     tr.total-row td { font-weight: 850; }
-
-    .insight-panel {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 22px;
-      background: #eef0e7;
-    }
-
-    .callout {
-      padding-left: 15px;
-      border-left: 3px solid var(--lime);
-    }
-
-    .callout p {
-      margin: 5px 0 0;
-      color: var(--muted);
-      font-size: .85rem;
-    }
 
     .gap-value { color: var(--danger); }
     .positive { color: var(--green-2); }
@@ -919,8 +901,7 @@
 
       .fields,
       .year-inputs { grid-template-columns: minmax(0, 1fr); }
-      .chart-panel, .table-panel, .insight-panel, .controls { padding: 17px; }
-      .insight-panel { grid-template-columns: minmax(0, 1fr); }
+      .chart-panel, .table-panel, .controls { padding: 17px; }
       .panel-head { display: block; }
       .legend { margin-top: 10px; }
       .scenario-explorer { padding: 17px; }
@@ -935,7 +916,7 @@
         max-width: 100%;
       }
       .table-actions { align-items: flex-start; flex-direction: column; }
-      .panel, .layout, .results, .summary-grid, .metric, .chart-panel, .table-panel, .insight-panel, .workspace-toolbar {
+      .panel, .layout, .results, .summary-grid, .metric, .chart-panel, .table-panel, .workspace-toolbar {
         width: 100%;
         min-width: 0;
         max-width: 100%;
@@ -956,15 +937,15 @@
       <div class="brand"><span class="mark">CP</span> Compensation Planner</div>
     </div>
     <header>
-      <h1>Model compensation across multiple years.</h1>
-      <p class="intro" id="intro">Adjust compensation components and assumptions to understand how total compensation changes over five years.</p>
+      <h1>Plan your compensation.</h1>
+      <p class="intro" id="intro">Model base, bonus, equity, and signing over four years.</p>
     </header>
 
     <div class="summary-grid top-kpis" aria-live="polite">
       <article class="panel metric primary">
-        <div class="label">Total compensation <span>Years 1–5</span></div>
+        <div class="label">Total compensation <span>Years 1–4</span></div>
         <div class="value" id="fiveYearTotal">—</div>
-        <div class="sub" id="fiveYearTargetGap">Compared with your five-year target</div>
+        <div class="sub" id="fiveYearTargetGap">Compared with your four-year target</div>
       </article>
       <article class="panel metric">
         <div class="label">Year 1 compensation</div>
@@ -974,7 +955,7 @@
       <article class="panel metric">
         <div class="label">Average annual</div>
         <div class="value" id="averageTotal">—</div>
-        <div class="sub" id="fourYearAverage">Four-year average: —</div>
+        <div class="sub" id="fourYearAverage">Across years 1–4</div>
       </article>
     </div>
 
@@ -1039,11 +1020,10 @@
             </label>
           </div>
           <div class="year-inputs" id="vestingInputs">
-            <label>Year 1 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="25"></label>
-            <label>Year 2 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="25"></label>
-            <label>Year 3 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="25"></label>
-            <label>Year 4 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="25"></label>
-            <label>Year 5 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="0"></label>
+            <label>Year 1 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="10"></label>
+            <label>Year 2 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="10"></label>
+            <label>Year 3 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="40"></label>
+            <label>Year 4 vesting share<input class="percent vesting" type="range" min="0" max="100" step="1" value="40"></label>
           </div>
           <p class="helper" id="vestingTotal">Vesting schedule total: 100%</p>
         </details>
@@ -1055,7 +1035,6 @@
             <label class="money">Year 2<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
             <label class="money">Year 3<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
             <label class="money">Year 4<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 5<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
           </div>
         </details>
 
@@ -1067,7 +1046,6 @@
             <label class="money">Year 2<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
             <label class="money">Year 3<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
             <label class="money">Year 4<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 5<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
           </div>
         </details>
 
@@ -1079,7 +1057,6 @@
             <label class="money">Year 2<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
             <label class="money">Year 3<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
             <label class="money">Year 4<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 5<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
           </div>
         </details>
       </aside>
@@ -1101,7 +1078,7 @@
             </div>
           </div>
           <div class="chart" id="chart"></div>
-          <div class="chart-years"><span>Year 1</span><span>Year 2</span><span>Year 3</span><span>Year 4</span><span>Year 5</span></div>
+          <div class="chart-years"><span>Year 1</span><span>Year 2</span><span>Year 3</span><span>Year 4</span></div>
         </article>
 
         <article class="panel table-panel">
@@ -1113,23 +1090,12 @@
           </div>
           <div class="table-scroll">
             <table>
-              <caption class="sr-only">Five-year compensation by component</caption>
+              <caption class="sr-only">Four-year compensation by component</caption>
               <thead>
-                <tr><th scope="col">Component</th><th scope="col">Year 1</th><th scope="col">Year 2</th><th scope="col">Year 3</th><th scope="col">Year 4</th><th scope="col">Year 5</th></tr>
+                <tr><th scope="col">Component</th><th scope="col">Year 1</th><th scope="col">Year 2</th><th scope="col">Year 3</th><th scope="col">Year 4</th></tr>
               </thead>
               <tbody id="breakdown"></tbody>
             </table>
-          </div>
-        </article>
-
-        <article class="panel insight-panel">
-          <div class="callout">
-            <h3>Target gap</h3>
-            <p id="targetInsight">You need additional compensation to reach your target.</p>
-          </div>
-          <div class="callout">
-            <h3>Year-over-year change</h3>
-            <p id="cliffInsight">Year-over-year changes will appear here.</p>
           </div>
         </article>
       </section>
@@ -1174,7 +1140,6 @@
               <option value="annualized">Annualized TC (Levels-style)</option>
               <option value="year1">Year 1 cash + vested equity</option>
               <option value="fourYear">Four-year average received</option>
-              <option value="fiveYear">Five-year average received</option>
             </select>
           </div>
         </label>
@@ -1184,7 +1149,7 @@
         <button class="start-button" id="scenarioStart" type="button">Run scenarios</button>
       </div>
       <p class="scenario-error" id="scenarioError" role="alert"></p>
-      <p class="helper" id="scenarioAssumptions">Annualized TC = Year 1 base + bonus + equity grant ÷ vesting years (Levels-style; excludes signing bonus). Year 1 / multi-year averages use actual vested equity and include refresh, other cash, and Year 2–5 signing bonuses from the Compensation tab.</p>
+      <p class="helper" id="scenarioAssumptions">Annualized TC = Year 1 base + bonus + equity grant ÷ vesting years (Levels-style; excludes signing bonus). Year 1 / four-year averages use actual vested equity and include refresh, other cash, and Year 2–4 signing bonuses from the Compensation tab.</p>
 
       <div class="scenario-results" id="scenarioResults">
         <div class="scenario-summary">
@@ -1269,10 +1234,10 @@
       bonusRate: 15,
       target: 500000,
       stockGrant: 800000,
-      vesting: [25, 25, 25, 25, 0],
-      signon: [100000, 0, 0, 0, 0],
-      refresh: [0, 0, 0, 0, 0],
-      otherCash: [0, 0, 0, 0, 0]
+      vesting: [10, 10, 40, 40],
+      signon: [100000, 0, 0, 0],
+      refresh: [0, 0, 0, 0],
+      otherCash: [0, 0, 0, 0]
     };
 
     const $ = (selector) => document.querySelector(selector);
@@ -1327,11 +1292,11 @@
       $("#fiveYearTotal").textContent = compactMoney(fiveYearTotal);
       $("#yearOneTotal").textContent = compactMoney(years[0].total);
       $("#averageTotal").textContent = compactMoney(average);
-      $("#fourYearAverage").textContent = `Four-year average: ${compactMoney(fourYearAverage)}`;
+      $("#fourYearAverage").textContent = `Across years 1–4: ${compactMoney(fourYearAverage)}`;
       const vestingMessage = totalVesting > 100
         ? " — invalid; total cannot exceed 100%"
         : totalVesting < 100
-          ? ` — ${100 - totalVesting}% vests after Year 5 or remains unallocated`
+          ? ` — ${100 - totalVesting}% remains unallocated`
           : "";
       $("#vestingTotal").textContent = `Vesting schedule total: ${totalVesting}%${vestingMessage}`;
       $("#vestingTotal").style.color = totalVesting > 100 ? "var(--danger)" : "var(--muted)";
@@ -1346,23 +1311,20 @@
         gapElement.className = "sub";
         $("#chart").innerHTML = "";
         $("#breakdown").innerHTML = "";
-        $("#targetInsight").textContent = "Reduce the vesting schedule total to 100% or less.";
-        $("#cliffInsight").textContent = "Year-over-year changes will appear after the schedule is corrected.";
         return;
       } else if (Math.abs(gap) < .5) {
-        gapElement.textContent = "Meets your five-year target";
+        gapElement.textContent = "Meets your four-year target";
         gapElement.className = "sub positive";
       } else if (gap > 0) {
-        gapElement.textContent = `${compactMoney(gap)} below your five-year target`;
+        gapElement.textContent = `${compactMoney(gap)} below your four-year target`;
         gapElement.className = "sub";
       } else {
-        gapElement.textContent = `${compactMoney(Math.abs(gap))} above your five-year target`;
+        gapElement.textContent = `${compactMoney(Math.abs(gap))} above your four-year target`;
         gapElement.className = "sub positive";
       }
 
       renderChart(years);
       renderTable(years);
-      renderInsights(input, years, gap);
     }
 
     function renderChart(years) {
@@ -1399,31 +1361,6 @@
         const className = index === rows.length - 1 ? "total-row" : "";
         return `<tr class="${className}"><td>${label}</td>${years.map((year) => `<td>${compactMoney(year[key])}</td>`).join("")}</tr>`;
       }).join("");
-    }
-
-    function renderInsights(input, years, gap) {
-      const gapInsight = $("#targetInsight");
-      if (Math.abs(gap) < .5) {
-        gapInsight.innerHTML = `This scenario <strong class="positive">meets your ${compactMoney(input.target)} annual target</strong> on a five-year average.`;
-      } else if (gap > 0) {
-        const annualGap = gap / 5;
-        gapInsight.innerHTML = `This scenario is <strong class="gap-value">${compactMoney(annualGap)} per year</strong> below your ${compactMoney(input.target)} target on a five-year average. That is ${compactMoney(gap)} in total.`;
-      } else {
-        gapInsight.innerHTML = `This scenario is <strong class="positive">${compactMoney(Math.abs(gap) / 5)} per year above</strong> your target on a five-year average.`;
-      }
-
-      let largestDrop = { amount: 0, from: 1, to: 2 };
-      for (let index = 1; index < years.length; index++) {
-        const drop = years[index - 1].total - years[index].total;
-        if (drop > largestDrop.amount) largestDrop = { amount: drop, from: index, to: index + 1 };
-      }
-
-      const cliffInsight = $("#cliffInsight");
-      if (largestDrop.amount > 0) {
-        cliffInsight.innerHTML = `The largest decline is <strong>${compactMoney(largestDrop.amount)}</strong> from Year ${largestDrop.from} to Year ${largestDrop.to}. Review whether future equity or cash offsets this change.`;
-      } else {
-        cliffInsight.textContent = "There is no year-over-year compensation drop in this scenario.";
-      }
     }
 
     function updateSliders() {
@@ -1523,8 +1460,7 @@
       const metricLabels = {
         annualized: "Annualized TC",
         year1: "Year 1 cash + vested equity",
-        fourYear: "4-year average",
-        fiveYear: "5-year average"
+        fourYear: "4-year average"
       };
 
       $("#scenarioTested").textContent = state.scenarios.length.toLocaleString();
@@ -1535,14 +1471,14 @@
 
       const carryIn = state.scenarios[0]?.carryIn;
       const carryParts = [];
-      if (carryIn?.laterSignon) carryParts.push(`${compactMoney(carryIn.laterSignon)} Year 2–5 signing`);
+      if (carryIn?.laterSignon) carryParts.push(`${compactMoney(carryIn.laterSignon)} Year 2–4 signing`);
       if (carryIn?.refreshTotal) carryParts.push(`${compactMoney(carryIn.refreshTotal)} refresh`);
       if (carryIn?.otherCashTotal) carryParts.push(`${compactMoney(carryIn.otherCashTotal)} other cash`);
       $("#scenarioCarryInNote").textContent = carryParts.length
         ? `Multi-year averages also include Compensation-tab carry-in: ${carryParts.join(", ")}.`
         : state.metric === "annualized"
           ? "Annualized TC excludes signing bonus, refresh, and other cash so it matches Levels-style quotes."
-          : "No Year 2–5 signing, refresh, or other cash is set on the Compensation tab.";
+          : "No Year 2–4 signing, refresh, or other cash is set on the Compensation tab.";
 
       renderScenarioTable(state);
       $("#scenarioResults").classList.add("visible");

@@ -12,6 +12,7 @@ import {
   scenarioExtent,
   scenarioMetricValue,
   summarizeCompensation,
+  YEAR_COUNT,
   validateScenarioConfig,
   vestingTotal,
   vestingYearCount
@@ -23,10 +24,10 @@ const input = (overrides = {}) => ({
   bonusRate: 0.15,
   target: 500_000,
   stockGrant: 800_000,
-  vesting: [25, 25, 25, 25, 0],
-  signon: [100_000, 0, 0, 0, 0],
-  refresh: [0, 10_000, 20_000, 30_000, 40_000],
-  otherCash: [5_000, 0, 0, 0, 0],
+  vesting: [10, 10, 40, 40],
+  signon: [100_000, 0, 0, 0],
+  refresh: [0, 10_000, 20_000, 30_000],
+  otherCash: [5_000, 0, 0, 0],
   ...overrides
 });
 
@@ -46,14 +47,14 @@ const config = (overrides = {}) => ({
 });
 
 describe("vestingTotal", () => {
-  it("adds all five vesting shares", () => {
-    expect(vestingTotal([10, 10, 40, 40, 0])).toBe(100);
+  it("adds all four vesting shares", () => {
+    expect(vestingTotal([10, 10, 40, 40])).toBe(100);
   });
 
   it.each([
-    [[25, 25], "exactly 5"],
-    [[25, 25, 25, 25, -1], "non-negative"],
-    [[25, 25, 25, 25, Number.NaN], "finite"]
+    [[25, 25], "exactly 4"],
+    [[25, 25, 25, -1], "non-negative"],
+    [[25, 25, 25, Number.NaN], "finite"]
   ])("rejects invalid schedules", (vesting, message) => {
     expect(() => vestingTotal(vesting)).toThrow(message);
   });
@@ -61,18 +62,18 @@ describe("vestingTotal", () => {
 
 describe("vestingYearCount", () => {
   it("uses the last year with a positive vest share", () => {
-    expect(vestingYearCount([25, 25, 25, 25, 0])).toBe(4);
-    expect(vestingYearCount([10, 10, 40, 40, 0])).toBe(4);
-    expect(vestingYearCount([20, 20, 20, 20, 20])).toBe(5);
-    expect(vestingYearCount([0, 0, 0, 0, 0])).toBe(4);
+    expect(vestingYearCount([25, 25, 25, 25])).toBe(4);
+    expect(vestingYearCount([10, 10, 40, 40])).toBe(4);
+    expect(vestingYearCount([20, 20, 20, 0])).toBe(3);
+    expect(vestingYearCount([0, 0, 0, 0])).toBe(YEAR_COUNT);
   });
 });
 
 describe("calculateCompensationYears", () => {
   it("calculates every component with compound salary growth", () => {
-    const years = calculateCompensationYears(input());
+    const years = calculateCompensationYears(input({ vesting: [25, 25, 25, 25] }));
 
-    expect(years).toHaveLength(5);
+    expect(years).toHaveLength(4);
     expect(years[0]).toEqual({
       base: 200_000,
       bonus: 30_000,
@@ -85,8 +86,7 @@ describe("calculateCompensationYears", () => {
     expect(years[1].base).toBeCloseTo(206_000);
     expect(years[1].bonus).toBeCloseTo(30_900);
     expect(years[1].total).toBeCloseTo(446_900);
-    expect(years[4].stock).toBe(0);
-    expect(years[4].refresh).toBe(40_000);
+    expect(years[3].refresh).toBe(30_000);
   });
 
   it("applies cliff vesting to Year 1 stock, not the full grant", () => {
@@ -95,10 +95,10 @@ describe("calculateCompensationYears", () => {
       growth: 0,
       bonusRate: 32_000 / 180_000,
       stockGrant: 600_000,
-      vesting: [10, 10, 40, 40, 0],
-      signon: [128_000, 0, 0, 0, 0],
-      refresh: [0, 0, 0, 0, 0],
-      otherCash: [0, 0, 0, 0, 0]
+      vesting: [10, 10, 40, 40],
+      signon: [128_000, 0, 0, 0],
+      refresh: [0, 0, 0, 0],
+      otherCash: [0, 0, 0, 0]
     }));
 
     expect(years[0].stock).toBe(60_000);
@@ -117,7 +117,7 @@ describe("calculateCompensationYears", () => {
     });
 
     expect(years[0].base).toBe(250_000);
-    expect(years[0].stock).toBe(250_000);
+    expect(years[0].stock).toBe(100_000);
     expect(years[0].signon).toBe(150_000);
     expect(years[1].signon).toBe(source.signon[1]);
     expect(source).toEqual(snapshot);
@@ -129,7 +129,7 @@ describe("calculateCompensationYears", () => {
     [{ bonusRate: Number.NaN }, "bonusRate"],
     [{ stockGrant: -1 }, "stockGrant"],
     [{ signon: [0] }, "signon"],
-    [{ refresh: [0, 0, 0, 0, -1] }, "refresh"],
+    [{ refresh: [0, 0, 0, -1] }, "refresh"],
     [{ otherCash: null }, "otherCash"]
   ])("rejects malformed input: %s", (override, message) => {
     expect(() => calculateCompensationYears(input(override))).toThrow(message);
@@ -143,28 +143,31 @@ describe("calculateCompensationYears", () => {
 });
 
 describe("summarizeCompensation", () => {
-  it("returns four- and five-year totals, averages, and target gap", () => {
+  it("returns four-year totals, averages, and target gap", () => {
     const years = [
       { total: 100 },
       { total: 200 },
       { total: 300 },
-      { total: 400 },
-      { total: 500 }
+      { total: 400 }
     ];
-    expect(summarizeCompensation(years, 350)).toEqual({
-      fiveYearTotal: 1_500,
+    expect(summarizeCompensation(years, 350)).toMatchObject({
+      total: 1_000,
+      average: 250,
+      targetTotal: 1_400,
+      targetGap: 400,
+      fiveYearTotal: 1_000,
       fourYearTotal: 1_000,
-      fiveYearAverage: 300,
+      fiveYearAverage: 250,
       fourYearAverage: 250,
-      fiveYearTarget: 1_750,
-      fiveYearTargetGap: 250
+      fiveYearTarget: 1_400,
+      fiveYearTargetGap: 400
     });
   });
 
   it("rejects invalid years and targets", () => {
-    expect(() => summarizeCompensation([], 0)).toThrow("exactly 5");
-    expect(() => summarizeCompensation(Array(5).fill({ total: -1 }), 0)).toThrow("years[0].total");
-    expect(() => summarizeCompensation(Array(5).fill({ total: 1 }), -1)).toThrow("annualTarget");
+    expect(() => summarizeCompensation([], 0)).toThrow("exactly 4");
+    expect(() => summarizeCompensation(Array(4).fill({ total: -1 }), 0)).toThrow("years[0].total");
+    expect(() => summarizeCompensation(Array(4).fill({ total: 1 }), -1)).toThrow("annualTarget");
   });
 });
 
@@ -231,16 +234,15 @@ describe("buildSteppedValues", () => {
 
 describe("scenario metrics and generation", () => {
   it("calculates each supported comparison metric", () => {
-    const source = input({ growth: 0 });
+    const source = input({ growth: 0, vesting: [25, 25, 25, 25] });
     const years = calculateCompensationYears(source, { base: 200_000, equity: 800_000, signon: 100_000 });
 
     expect(scenarioMetricValue(source, 200_000, 800_000, 100_000, "year1")).toBe(years[0].total);
     expect(scenarioMetricValue(source, 200_000, 800_000, 100_000, "fourYear"))
-      .toBe(roundMoney(years.slice(0, 4).reduce((sum, year) => sum + year.total, 0) / 4));
-    expect(scenarioMetricValue(source, 200_000, 800_000, 100_000, "fiveYear"))
-      .toBe(roundMoney(years.reduce((sum, year) => sum + year.total, 0) / 5));
+      .toBe(roundMoney(years.reduce((sum, year) => sum + year.total, 0) / 4));
     expect(scenarioMetricValue(source, 200_000, 800_000, 100_000, "annualized"))
       .toBe(200_000 + 30_000 + 200_000);
+    expect(() => scenarioMetricValue(source, 1, 1, 1, "fiveYear")).toThrow("Unsupported metric");
     expect(() => scenarioMetricValue(source, 1, 1, 1, "median")).toThrow("Unsupported metric");
   });
 
@@ -248,10 +250,10 @@ describe("scenario metrics and generation", () => {
     const source = input({
       growth: 0,
       bonusRate: 32_000 / 180_000,
-      vesting: [10, 10, 40, 40, 0],
-      signon: [128_000, 50_000, 0, 0, 0],
-      refresh: [0, 25_000, 0, 0, 0],
-      otherCash: [5_000, 0, 0, 0, 0]
+      vesting: [10, 10, 40, 40],
+      signon: [128_000, 50_000, 0, 0],
+      refresh: [0, 25_000, 0, 0],
+      otherCash: [5_000, 0, 0, 0]
     });
 
     expect(scenarioMetricValue(source, 180_000, 600_000, 128_000, "annualized")).toBe(362_000);
@@ -261,7 +263,7 @@ describe("scenario metrics and generation", () => {
   it("reports carry-in that affects multi-year averages", () => {
     expect(scenarioCarryIn(input())).toEqual({
       laterSignon: 0,
-      refreshTotal: 100_000,
+      refreshTotal: 60_000,
       otherCashTotal: 5_000
     });
   });
@@ -293,7 +295,7 @@ describe("scenario metrics and generation", () => {
   });
 
   it("generates every combination with correct values and statuses", () => {
-    const scenarios = generateScenarios(input(), config());
+    const scenarios = generateScenarios(input({ vesting: [25, 25, 25, 25] }), config());
     expect(scenarios).toHaveLength(12);
     expect(scenarios[0]).toMatchObject({
       base: 180_000,
@@ -304,7 +306,7 @@ describe("scenario metrics and generation", () => {
     });
     scenarios.forEach((scenario) => {
       expect(scenario.total).toBe(scenarioMetricValue(
-        input(),
+        input({ vesting: [25, 25, 25, 25] }),
         scenario.base,
         scenario.equity,
         scenario.signon,
@@ -317,7 +319,7 @@ describe("scenario metrics and generation", () => {
 
   it("rejects invalid configurations and vesting totals", () => {
     expect(() => generateScenarios(input(), config({ baseStep: 0 }))).toThrow("greater than zero");
-    expect(() => generateScenarios(input({ vesting: [30, 30, 30, 30, 0] }), config()))
+    expect(() => generateScenarios(input({ vesting: [30, 30, 30, 30] }), config()))
       .toThrow("cannot exceed 100");
   });
 
@@ -386,14 +388,14 @@ describe("calculation invariants", () => {
         growth: fc.double({ min: 0, max: 0.3, noNaN: true }),
         bonusRate: fc.double({ min: 0, max: 1, noNaN: true }),
         stockGrant: fc.integer({ min: 0, max: 5_000_000 }),
-        signon: fc.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 5, maxLength: 5 }),
-        refresh: fc.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 5, maxLength: 5 }),
-        otherCash: fc.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 5, maxLength: 5 })
+        signon: fc.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 4, maxLength: 4 }),
+        refresh: fc.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 4, maxLength: 4 }),
+        otherCash: fc.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 4, maxLength: 4 })
       }),
       (generated) => {
         const source = input({
           ...generated,
-          vesting: [20, 20, 20, 20, 20]
+          vesting: [25, 25, 25, 25]
         });
         calculateCompensationYears(source).forEach((year) => {
           expect(year.total).toBeCloseTo(
@@ -406,10 +408,10 @@ describe("calculation invariants", () => {
     ), { numRuns: 200 });
   });
 
-  it("preserves the equity grant when five-year vesting totals 100%", () => {
+  it("preserves the equity grant when four-year vesting totals 100%", () => {
     fc.assert(fc.property(
       fc.integer({ min: 0, max: 5_000_000 }),
-      fc.array(fc.integer({ min: 0, max: 25 }), { minLength: 4, maxLength: 4 }),
+      fc.array(fc.integer({ min: 0, max: 33 }), { minLength: 3, maxLength: 3 }),
       (grant, shares) => {
         const sum = shares.reduce((total, value) => total + value, 0);
         const vesting = [...shares, 100 - sum];

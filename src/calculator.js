@@ -1,7 +1,7 @@
-export const YEAR_COUNT = 5;
+export const YEAR_COUNT = 4;
 export const DEFAULT_SCENARIO_LIMIT = 100_000;
 
-const METRICS = new Set(["year1", "fourYear", "fiveYear", "annualized"]);
+const METRICS = new Set(["year1", "fourYear", "annualized"]);
 
 function requireFiniteNonNegative(name, value) {
   if (!Number.isFinite(value) || value < 0) {
@@ -31,7 +31,7 @@ export function vestingYearCount(vesting) {
   vesting.forEach((value, index) => {
     if (value > 0) lastPositiveIndex = index;
   });
-  return lastPositiveIndex >= 0 ? lastPositiveIndex + 1 : 4;
+  return lastPositiveIndex >= 0 ? lastPositiveIndex + 1 : YEAR_COUNT;
 }
 
 export function calculateCompensationYears(input, overrides = {}) {
@@ -81,15 +81,19 @@ export function summarizeCompensation(years, annualTarget = 0) {
   requireFiniteNonNegative("annualTarget", annualTarget);
   years.forEach((year, index) => requireFiniteNonNegative(`years[${index}].total`, year?.total));
 
-  const fiveYearTotal = roundMoney(years.reduce((sum, year) => sum + year.total, 0));
-  const fourYearTotal = roundMoney(years.slice(0, 4).reduce((sum, year) => sum + year.total, 0));
+  const total = roundMoney(years.reduce((sum, year) => sum + year.total, 0));
   return {
-    fiveYearTotal,
-    fourYearTotal,
-    fiveYearAverage: roundMoney(fiveYearTotal / YEAR_COUNT),
-    fourYearAverage: roundMoney(fourYearTotal / 4),
+    total,
+    average: roundMoney(total / YEAR_COUNT),
+    targetTotal: roundMoney(annualTarget * YEAR_COUNT),
+    targetGap: roundMoney(annualTarget * YEAR_COUNT - total),
+    // Compatibility aliases used by the UI.
+    fiveYearTotal: total,
+    fourYearTotal: total,
+    fiveYearAverage: roundMoney(total / YEAR_COUNT),
+    fourYearAverage: roundMoney(total / YEAR_COUNT),
     fiveYearTarget: roundMoney(annualTarget * YEAR_COUNT),
-    fiveYearTargetGap: roundMoney(annualTarget * YEAR_COUNT - fiveYearTotal)
+    fiveYearTargetGap: roundMoney(annualTarget * YEAR_COUNT - total)
   };
 }
 
@@ -145,9 +149,6 @@ export function scenarioMetricValue(input, base, equity, signon, metric) {
   const totals = years.map((year) => year.total);
 
   if (metric === "fourYear") {
-    return roundMoney(totals.slice(0, 4).reduce((sum, value) => sum + value, 0) / 4);
-  }
-  if (metric === "fiveYear") {
     return roundMoney(totals.reduce((sum, value) => sum + value, 0) / YEAR_COUNT);
   }
   if (metric === "annualized") {
