@@ -185,29 +185,36 @@
       box-shadow: 0 3px 10px rgba(23, 79, 61, .18);
     }
 
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-left: auto;
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
     .toolbar-target {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex: 1 1 220px;
-      min-width: 0;
-      max-width: 320px;
+      flex: 0 0 auto;
       margin: 0;
-      padding: 0 4px;
+      padding: 0;
       color: var(--muted);
       font-size: .74rem;
       font-weight: 750;
+      white-space: nowrap;
     }
 
     .toolbar-target span {
-      flex: 0 1 auto;
       line-height: 1.2;
     }
 
     .toolbar-target input {
-      flex: 1 1 auto;
-      width: 7.5rem;
-      min-width: 6.5rem;
+      width: 7.25rem;
+      min-width: 0;
       height: 40px;
       padding: 8px 10px;
       border: 1px solid var(--line);
@@ -1010,18 +1017,25 @@
         font-size: .82rem;
       }
 
-      .toolbar-target {
-        max-width: none;
+      .toolbar-actions {
         width: 100%;
+        margin-left: 0;
+        justify-content: stretch;
+      }
+
+      .toolbar-target {
         flex: 1 1 auto;
+        min-width: 0;
+        white-space: normal;
       }
 
       .toolbar-target input {
         width: 100%;
+        flex: 1 1 auto;
       }
 
       .reset {
-        width: 100%;
+        width: auto;
         flex: 0 0 auto;
         margin-top: 0;
         min-height: 38px;
@@ -1094,11 +1108,13 @@
         <button class="active" id="compensationTab" data-workspace="compensation" role="tab" aria-selected="true" aria-controls="compensationWorkspace" type="button">Compensation</button>
         <button id="simulationTab" data-workspace="simulation" role="tab" aria-selected="false" aria-controls="simulationWorkspace" type="button">Simulation</button>
       </div>
-      <label class="toolbar-target" for="target">
-        <span>Target annual</span>
-        <input id="target" type="number" min="0" max="5000000" step="5000" value="550000" inputmode="numeric">
-      </label>
-      <button class="reset" id="resetButton" type="button" aria-label="Reset numbers">Reset</button>
+      <div class="toolbar-actions">
+        <label class="toolbar-target" for="target">
+          <span>Target annual</span>
+          <input id="target" type="number" min="0" max="5000000" step="5000" value="550000" inputmode="numeric">
+        </label>
+        <button class="reset" id="resetButton" type="button" aria-label="Reset numbers">Reset</button>
+      </div>
     </nav>
 
     <div class="layout" id="compensationWorkspace" role="tabpanel" aria-labelledby="compensationTab">
@@ -1286,8 +1302,8 @@
         <div class="scenario-charts">
           <div class="scenario-chart">
             <h3>Compensation distribution</h3>
-            <p class="helper">Bars show how many packages land in each pay range. Color shows what dominates: equity, base, or cash (signing).</p>
-            <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a bar to filter the table."></canvas>
+            <p class="helper">Bars show how many packages land in each pay range. Color shows what dominates: equity, base, or cash (signing). Click a color segment to filter the table to that mix.</p>
+            <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a color segment to filter the table."></canvas>
             <div class="scenario-legend">
               <span><i class="equity"></i>Equity maxed</span>
               <span><i class="base-mix"></i>Base maxed</span>
@@ -1581,7 +1597,7 @@
       scenarioView.selectedBin = null;
       scenarioView.limit = 20;
       lastScenarioState = { scenarios, target: input.target, lower, upper, metric: config.metric };
-      $("#scenarioHistogram").setAttribute("aria-label", "Compensation distribution. Select a bar to filter the table.");
+      $("#scenarioHistogram").setAttribute("aria-label", "Compensation distribution. Select a color segment to filter the table.");
       renderScenarioResults(lastScenarioState);
     }
 
@@ -1625,8 +1641,9 @@
     function renderScenarioTable(state) {
       let candidates = state.scenarios;
       if (scenarioView.selectedBin) {
-        const { min, max, isLast } = scenarioView.selectedBin;
+        const { min, max, isLast, mix } = scenarioView.selectedBin;
         candidates = candidates.filter((scenario) => scenario.total >= min && (isLast ? scenario.total <= max : scenario.total < max));
+        if (mix) candidates = candidates.filter((scenario) => scenario.mix === mix);
       }
 
       const statusOrder = { below: 0, within: 1, above: 2 };
@@ -1654,13 +1671,17 @@
         total: "compensation",
         difference: "difference from target"
       };
+      const mixLabels = { equity: "equity-maxed", base: "base-maxed", cash: "cash-maxed" };
       const sortDescription = scenarioView.sortKey === "closeness"
         ? "ordered nearest to target"
         : `sorted by ${sortLabels[scenarioView.sortKey]} ${scenarioView.sortDirection === "asc" ? "ascending" : "descending"}`;
 
       if (scenarioView.selectedBin) {
-        $("#scenarioTableTitle").textContent = `${compactMoney(scenarioView.selectedBin.min)}–${compactMoney(scenarioView.selectedBin.max)} packages`;
-        $("#scenarioTableNote").textContent = `Showing ${Math.min(visible.length, candidates.length).toLocaleString()} of ${candidates.length.toLocaleString()} packages from the selected bar, ${sortDescription}.`;
+        const mixLabel = scenarioView.selectedBin.mix ? mixLabels[scenarioView.selectedBin.mix] : null;
+        $("#scenarioTableTitle").textContent = mixLabel
+          ? `${mixLabel[0].toUpperCase()}${mixLabel.slice(1)} packages · ${compactMoney(scenarioView.selectedBin.min)}–${compactMoney(scenarioView.selectedBin.max)}`
+          : `${compactMoney(scenarioView.selectedBin.min)}–${compactMoney(scenarioView.selectedBin.max)} packages`;
+        $("#scenarioTableNote").textContent = `Showing ${Math.min(visible.length, candidates.length).toLocaleString()} of ${candidates.length.toLocaleString()} packages from the selected ${mixLabel ? "segment" : "bar"}, ${sortDescription}.`;
       } else {
         $("#scenarioTableTitle").textContent = scenarioView.sortKey === "closeness" ? "Packages nearest your target" : "Generated packages";
         $("#scenarioTableNote").textContent = `Showing ${Math.min(visible.length, candidates.length).toLocaleString()} of ${candidates.length.toLocaleString()} packages, ${sortDescription}.`;
@@ -1698,7 +1719,7 @@
       const binCount = bins.length;
       const largest = Math.max(...bins.map((bin) => bin.total), 1);
       const barWidth = plotWidth / binCount;
-      histogramGeometry = { min, max, binWidth, binCount, padding, barWidth, plotWidth };
+      const segments = [];
 
       const colors = { equity: "#4f76a8", base: "#26765b", cash: "#d7a53d" };
       bins.forEach((bin, index) => {
@@ -1707,16 +1728,34 @@
         categories.forEach((category) => {
           const segmentHeight = bin.total ? (bin[category] / bin.total) * barHeight : 0;
           segmentBottom -= segmentHeight;
+          const rect = {
+            index,
+            category,
+            x: padding.left + index * barWidth + 1,
+            y: segmentBottom,
+            width: Math.max(1, barWidth - 2),
+            height: segmentHeight
+          };
+          if (segmentHeight > 0) segments.push(rect);
           context.fillStyle = colors[category];
           context.globalAlpha = .88;
-          context.fillRect(padding.left + index * barWidth + 1, segmentBottom, Math.max(1, barWidth - 2), segmentHeight);
+          context.fillRect(rect.x, rect.y, rect.width, rect.height);
         });
-        if (scenarioView.selectedBin?.index === index) {
+        const selected = scenarioView.selectedBin;
+        if (selected?.index === index) {
+          context.globalAlpha = 1;
           context.strokeStyle = "#17211b";
           context.lineWidth = 2;
-          context.strokeRect(padding.left + index * barWidth + 1, padding.top + plotHeight - barHeight, Math.max(1, barWidth - 2), barHeight);
+          if (selected.mix) {
+            const hit = segments.find((segment) => segment.index === index && segment.category === selected.mix);
+            if (hit && hit.height > 0) context.strokeRect(hit.x, hit.y, hit.width, hit.height);
+          } else {
+            context.strokeRect(padding.left + index * barWidth + 1, padding.top + plotHeight - barHeight, Math.max(1, barWidth - 2), barHeight);
+          }
         }
       });
+      histogramGeometry = { min, max, binWidth, binCount, padding, barWidth, plotWidth, plotHeight, segments };
+
       context.globalAlpha = 1;
       context.strokeStyle = "#d9d8cf";
       context.beginPath();
@@ -1742,22 +1781,46 @@
       context.fillText("0", padding.left - 6, padding.top + plotHeight + 4);
     }
 
-    function selectHistogramBin(index) {
+    function selectHistogramBin(index, mix = null) {
       if (!lastScenarioState || !histogramGeometry) return;
       const { min, max, binWidth, binCount } = histogramGeometry;
       const safeIndex = Math.max(0, Math.min(binCount - 1, index));
+      const mixLabels = { equity: "equity-maxed", base: "base-maxed", cash: "cash-maxed" };
       scenarioView.selectedBin = {
         index: safeIndex,
         min: min + safeIndex * binWidth,
         max: safeIndex === binCount - 1 ? max : min + (safeIndex + 1) * binWidth,
-        isLast: safeIndex === binCount - 1
+        isLast: safeIndex === binCount - 1,
+        mix: mix && mixLabels[mix] ? mix : null
       };
       scenarioView.sortKey = "total";
       scenarioView.sortDirection = "asc";
       scenarioView.limit = 50;
-      $("#scenarioHistogram").setAttribute("aria-label", `Selected compensation range ${money(scenarioView.selectedBin.min)} to ${money(scenarioView.selectedBin.max)}. The table is filtered to this range.`);
+      const rangeLabel = `${money(scenarioView.selectedBin.min)} to ${money(scenarioView.selectedBin.max)}`;
+      const mixLabel = scenarioView.selectedBin.mix ? mixLabels[scenarioView.selectedBin.mix] : null;
+      $("#scenarioHistogram").setAttribute(
+        "aria-label",
+        mixLabel
+          ? `Selected ${mixLabel} packages from ${rangeLabel}. The table is filtered to this segment.`
+          : `Selected compensation range ${rangeLabel}. The table is filtered to this range.`
+      );
       renderScenarioTable(lastScenarioState);
       drawScenarioHistogram(lastScenarioState);
+    }
+
+    function hitTestHistogram(clickX, clickY) {
+      if (!histogramGeometry) return null;
+      const { padding, barWidth, plotWidth, binCount, segments } = histogramGeometry;
+      if (clickX < padding.left || clickX > padding.left + plotWidth) return null;
+      const index = Math.min(binCount - 1, Math.floor((clickX - padding.left) / barWidth));
+      const hit = segments.find((segment) => (
+        segment.index === index
+        && clickX >= segment.x
+        && clickX <= segment.x + segment.width
+        && clickY >= segment.y
+        && clickY <= segment.y + segment.height
+      ));
+      return { index, mix: hit?.category || null };
     }
 
     function invalidateScenarioResults(message) {
@@ -1905,10 +1968,10 @@
       if (!lastScenarioState || !histogramGeometry) return;
       const rectangle = event.currentTarget.getBoundingClientRect();
       const clickX = event.clientX - rectangle.left;
-      const { binCount, padding, barWidth, plotWidth } = histogramGeometry;
-      if (clickX < padding.left || clickX > padding.left + plotWidth) return;
-      const index = Math.min(binCount - 1, Math.floor((clickX - padding.left) / barWidth));
-      selectHistogramBin(index);
+      const clickY = event.clientY - rectangle.top;
+      const hit = hitTestHistogram(clickX, clickY);
+      if (!hit) return;
+      selectHistogramBin(hit.index, hit.mix);
     });
     $("#scenarioHistogram").addEventListener("keydown", (event) => {
       if (!histogramGeometry || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
