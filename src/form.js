@@ -1,9 +1,11 @@
-const FIVE_YEAR_FIELDS = {
+const YEARLY_FIELDS = {
   vesting: "input.vesting",
   signon: "input.signon",
   refresh: "input.refresh",
   otherCash: "input.other-cash"
 };
+
+const EMPTY_YEARS = [0, 0, 0, 0];
 
 function numericValue(element) {
   return Math.max(0, Number(element?.value) || 0);
@@ -22,11 +24,13 @@ export function readCompensationInputs(root = document) {
     growth: numericValue(requiredElement(root, "#growth")) / 100,
     bonusRate: numericValue(requiredElement(root, "#bonusRate")) / 100,
     target: numericValue(requiredElement(root, "#target")),
-    stockGrant: numericValue(requiredElement(root, "#stockGrant"))
+    stockGrant: numericValue(requiredElement(root, "#stockGrant")),
+    stockAppreciation: numericValue(requiredElement(root, "#stockAppreciation")) / 100
   };
 
-  Object.entries(FIVE_YEAR_FIELDS).forEach(([field, selector]) => {
-    values[field] = [...root.querySelectorAll(selector)].map(numericValue);
+  Object.entries(YEARLY_FIELDS).forEach(([field, selector]) => {
+    const nodes = [...root.querySelectorAll(selector)];
+    values[field] = nodes.length ? nodes.map(numericValue) : [...EMPTY_YEARS];
   });
   return values;
 }

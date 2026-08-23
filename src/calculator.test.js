@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
+  appreciatedEquityValue,
   buildHistogramBins,
   buildSteppedValues,
   calculateCompensationYears,
@@ -25,6 +26,7 @@ const input = (overrides = {}) => ({
   bonusRate: 0.15,
   target: 500_000,
   stockGrant: 800_000,
+  stockAppreciation: 0,
   vesting: [10, 10, 40, 40],
   signon: [100_000, 0, 0, 0],
   refresh: [0, 10_000, 20_000, 30_000],
@@ -82,6 +84,7 @@ describe("calculateCompensationYears", () => {
       signon: 100_000,
       refresh: 0,
       otherCash: 5_000,
+      appreciatedGrant: 800_000,
       total: 535_000
     });
     expect(years[1].base).toBeCloseTo(206_000);
@@ -106,6 +109,64 @@ describe("calculateCompensationYears", () => {
     expect(years[0].total).toBe(400_000);
     expect(years[1].stock).toBe(60_000);
     expect(years[2].stock).toBe(240_000);
+  });
+
+  it("compounds YoY stock appreciation onto the grant before each vest", () => {
+    const years = calculateCompensationYears(input({
+      growth: 0,
+      bonusRate: 0,
+      stockGrant: 800_000,
+      stockAppreciation: 0.02,
+      vesting: [10, 10, 40, 40],
+      signon: [0, 0, 0, 0],
+      refresh: [0, 0, 0, 0],
+      otherCash: [0, 0, 0, 0]
+    }));
+
+    expect(appreciatedEquityValue(800_000, 0.02, 0)).toBe(800_000);
+    expect(appreciatedEquityValue(800_000, 0.02, 1)).toBe(816_000);
+    expect(appreciatedEquityValue(800_000, 0.02, 2)).toBe(832_320);
+    expect(appreciatedEquityValue(800_000, 0.02, 3)).toBe(848_966.4);
+
+    expect(years[0].stock).toBe(80_000);
+    expect(years[1].stock).toBe(81_600);
+    expect(years[2].stock).toBe(332_928);
+    expect(years[3].stock).toBe(339_586.56);
+    expect(years.reduce((sum, year) => sum + year.stock, 0)).toBeCloseTo(834_114.56, 2);
+  });
+
+  it("matches zero-appreciation stock when YoY appreciation is 0", () => {
+    const flat = calculateCompensationYears(input({
+      stockAppreciation: 0,
+      vesting: [25, 25, 25, 25]
+    }));
+    const omitted = calculateCompensationYears(input({
+      vesting: [25, 25, 25, 25]
+    }));
+    expect(flat.map((year) => year.stock)).toEqual(omitted.map((year) => year.stock));
+    expect(flat.reduce((sum, year) => sum + year.stock, 0)).toBe(800_000);
+  });
+
+  it("keeps typical yearly pay quotes at grant FMV without appreciation", () => {
+    const source = input({
+      growth: 0,
+      bonusRate: 0.15,
+      stockAppreciation: 0.1,
+      vesting: [25, 25, 25, 25],
+      signon: [100_000, 0, 0, 0]
+    });
+    expect(scenarioMetricValue(source, 200_000, 800_000, 100_000, "annualized"))
+      .toBe(200_000 + 30_000 + 200_000);
+    expect(scenarioMetricValue(source, 200_000, 800_000, 100_000, "year1"))
+      .toBe(200_000 + 30_000 + 200_000 + 100_000 + 5_000);
+  });
+
+  it("rejects invalid appreciation helpers", () => {
+    expect(() => appreciatedEquityValue(-1, 0, 0)).toThrow("grant");
+    expect(() => appreciatedEquityValue(1, -0.1, 0)).toThrow("appreciationRate");
+    expect(() => appreciatedEquityValue(1, 0, -1)).toThrow("yearIndex");
+    expect(() => appreciatedEquityValue(1, 0, 1.5)).toThrow("yearIndex");
+    expect(() => calculateCompensationYears(input({ stockAppreciation: -1 }))).toThrow("stockAppreciation");
   });
 
   it("applies scenario overrides only where intended", () => {
@@ -393,6 +454,7 @@ describe("scenario aggregation", () => {
     expect(() => buildHistogramBins(scenarios, 0)).toThrow("positive integer");
     expect(() => buildHistogramBins([{ total: 1, status: "unknown" }])).toThrow("Unsupported scenario status");
     expect(() => buildHistogramBins([{ total: 1, mix: "unknown" }], 24, "mix")).toThrow("Unsupported scenario mix");
+    expect(() => buildHistogramBins([{ total: 1, status: "within" }], 24, "driver")).toThrow("Unsupported histogram category");
   });
 });
 
@@ -401,9 +463,10 @@ describe("classifyPackageMix", () => {
     expect(classifyPackageMix(180_000, 1_200_000, 0, 0.15, [10, 10, 40, 40])).toBe("equity");
     expect(classifyPackageMix(300_000, 200_000, 0, 0.1, [25, 25, 25, 25])).toBe("base");
     expect(classifyPackageMix(180_000, 200_000, 250_000, 0.15, [10, 10, 40, 40])).toBe("cash");
+    // Residual cash path when bonus exceeds both base and annualized equity.
+    expect(classifyPackageMix(100_000, 320_000, 0, 1.2, [25, 25, 25, 25])).toBe("cash");
   });
 });
-
 describe("calculation invariants", () => {
   it("always totals the displayed components exactly", () => {
     fc.assert(fc.property(
@@ -432,16 +495,53 @@ describe("calculation invariants", () => {
     ), { numRuns: 200 });
   });
 
-  it("preserves the equity grant when four-year vesting totals 100%", () => {
+  it("preserves the equity grant when appreciation is zero and vesting totals 100%", () => {
     fc.assert(fc.property(
       fc.integer({ min: 0, max: 5_000_000 }),
       fc.array(fc.integer({ min: 0, max: 33 }), { minLength: 3, maxLength: 3 }),
       (grant, shares) => {
         const sum = shares.reduce((total, value) => total + value, 0);
         const vesting = [...shares, 100 - sum];
-        const years = calculateCompensationYears(input({ stockGrant: grant, vesting }));
+        const years = calculateCompensationYears(input({
+          stockGrant: grant,
+          stockAppreciation: 0,
+          vesting
+        }));
         expect(years.reduce((total, year) => total + year.stock, 0)).toBeCloseTo(grant, 2);
       }
     ));
+  });
+
+  it("increases later-year stock when appreciation is positive", () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 1_000, max: 2_000_000 }),
+      fc.double({ min: 0.001, max: 0.25, noNaN: true }),
+      (grant, rate) => {
+        const flat = calculateCompensationYears(input({
+          stockGrant: grant,
+          stockAppreciation: 0,
+          vesting: [25, 25, 25, 25],
+          growth: 0,
+          bonusRate: 0,
+          signon: [0, 0, 0, 0],
+          refresh: [0, 0, 0, 0],
+          otherCash: [0, 0, 0, 0]
+        }));
+        const grown = calculateCompensationYears(input({
+          stockGrant: grant,
+          stockAppreciation: rate,
+          vesting: [25, 25, 25, 25],
+          growth: 0,
+          bonusRate: 0,
+          signon: [0, 0, 0, 0],
+          refresh: [0, 0, 0, 0],
+          otherCash: [0, 0, 0, 0]
+        }));
+        expect(grown[0].stock).toBeCloseTo(flat[0].stock, 2);
+        expect(grown[3].stock).toBeGreaterThan(flat[3].stock);
+        expect(grown.reduce((sum, year) => sum + year.stock, 0))
+          .toBeGreaterThan(flat.reduce((sum, year) => sum + year.stock, 0));
+      }
+    ), { numRuns: 50 });
   });
 });

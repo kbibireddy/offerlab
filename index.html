@@ -1093,10 +1093,13 @@
 
         <details class="section" open>
           <summary><h3>Initial equity grant</h3></summary>
-          <p class="helper">Annual vested value is calculated from the grant value and vesting schedule.</p>
+          <p class="helper">Each year’s vested value uses the grant grown at the YoY appreciation rate, then multiplied by that year’s vesting share. Year 1 uses the grant-date value.</p>
           <div class="fields">
             <label>Initial equity grant value
               <div class="input-wrap"><input id="stockGrant" type="range" min="0" max="5000000" step="10000" value="800000"></div>
+            </label>
+            <label>YoY stock appreciation
+              <div class="input-wrap"><input class="percent" id="stockAppreciation" type="range" min="0" max="30" step=".5" value="2"></div>
             </label>
           </div>
           <div class="year-inputs" id="vestingInputs">
@@ -1117,28 +1120,6 @@
             <label class="money">Year 4<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
           </div>
         </details>
-
-        <details class="section">
-          <summary><h3>Expected refresh equity vesting</h3></summary>
-          <p class="helper">Enter the estimated refresh equity value vesting in each year.</p>
-          <div class="year-inputs" id="refreshInputs">
-            <label class="money">Year 1<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 2<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 3<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 4<input class="refresh" type="range" min="0" max="1000000" step="1000" value="0"></label>
-          </div>
-        </details>
-
-        <details class="section">
-          <summary><h3>Other cash by year</h3></summary>
-          <p class="helper">Optional: relocation, retention, allowances, or guaranteed cash.</p>
-          <div class="year-inputs" id="otherCashInputs">
-            <label class="money">Year 1<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 2<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 3<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 4<input class="other-cash" type="range" min="0" max="1000000" step="1000" value="0"></label>
-          </div>
-        </details>
       </aside>
 
       <section class="results">
@@ -1153,8 +1134,6 @@
               <span class="bonus">Bonus</span>
               <span class="stock">Initial equity</span>
               <span class="signon">Signing bonus</span>
-              <span class="other">Refresh equity</span>
-              <span class="other-cash">Other cash</span>
             </div>
           </div>
           <div class="chart" id="chart"></div>
@@ -1287,7 +1266,7 @@
       </div>
     </section>
 
-    <footer>Figures are gross nominal estimates. Stock-price changes, taxes, inflation, and probability of payment are not modeled. Bonus assumes 100% target payout; equity and other payments may depend on plan and employment terms.</footer>
+    <footer>Figures are gross nominal estimates. Taxes, inflation, and probability of payment are not modeled. Equity can include optional YoY appreciation on the initial grant. Bonus assumes 100% target payout; equity and other payments may depend on plan and employment terms.</footer>
   </main>
 
   <script type="module">
@@ -1308,6 +1287,7 @@
       bonusRate: 0,
       target: 550000,
       stockGrant: 800000,
+      stockAppreciation: 2,
       vesting: [10, 10, 40, 40],
       signon: [100000, 0, 0, 0],
       refresh: [0, 0, 0, 0],
@@ -1439,8 +1419,6 @@
         ["Target bonus", "bonus"],
         ["Initial stock vest", "stock"],
         ["Signing bonus", "signon"],
-        ["Refresh equity vest", "refresh"],
-        ["Other cash", "otherCash"],
         ["Total compensation", "total"]
       ];
       $("#breakdown").innerHTML = rows.map(([label, key], index) => {
@@ -1746,10 +1724,9 @@
       $("#bonusRate").value = defaults.bonusRate;
       $("#target").value = defaults.target;
       $("#stockGrant").value = defaults.stockGrant;
+      $("#stockAppreciation").value = defaults.stockAppreciation;
       $$("input.vesting").forEach((element, index) => element.value = defaults.vesting[index]);
       $$("input.signon").forEach((element, index) => element.value = defaults.signon[index]);
-      $$("input.refresh").forEach((element, index) => element.value = defaults.refresh[index]);
-      $$("input.other-cash").forEach((element, index) => element.value = defaults.otherCash[index]);
       calculate();
     }
 
@@ -1800,7 +1777,7 @@
       scenarioView.limit += 50;
       if (lastScenarioState) renderScenarioTable(lastScenarioState);
     });
-    $$("#base, #growth, #bonusRate, #target, #stockGrant, input.vesting, input.signon, input.refresh, input.other-cash, #currency").forEach((input) => {
+    $$("#base, #growth, #bonusRate, #target, #stockGrant, #stockAppreciation, input.vesting, input.signon, #currency").forEach((input) => {
       input.addEventListener("input", () => invalidateScenarioResults("Compensation inputs changed. Run the scenarios again to refresh the results."));
     });
     $$(".scenario-config input, #scenarioMetric, #scenarioTolerance").forEach((input) => {

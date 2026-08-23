@@ -5,17 +5,16 @@ import { readCompensationInputs } from "./form.js";
 const scalarValues = {
   "#currency": "USD",
   "#base": "200000",
-  "#growth": "3",
-  "#bonusRate": "15",
+  "#growth": "0",
+  "#bonusRate": "0",
   "#target": "550000",
-  "#stockGrant": "800000"
+  "#stockGrant": "800000",
+  "#stockAppreciation": "2"
 };
 
 const yearlyValues = {
   "input.vesting": ["10", "10", "40", "40"],
-  "input.signon": ["100000", "0", "0", "0"],
-  "input.refresh": ["0", "10000", "20000", "30000"],
-  "input.other-cash": ["5000", "0", "0", "0"]
+  "input.signon": ["100000", "0", "0", "0"]
 };
 
 function rootFixture() {
@@ -30,20 +29,21 @@ function rootFixture() {
 }
 
 describe("readCompensationInputs", () => {
-  it("reads only input elements for every four-year field", () => {
+  it("reads scalar controls and defaults missing yearly fields to zeros", () => {
     const root = rootFixture();
 
     expect(readCompensationInputs(root)).toEqual({
       currency: "USD",
       base: 200_000,
-      growth: 0.03,
-      bonusRate: 0.15,
+      growth: 0,
+      bonusRate: 0,
       target: 550_000,
       stockGrant: 800_000,
+      stockAppreciation: 0.02,
       vesting: [10, 10, 40, 40],
       signon: [100_000, 0, 0, 0],
-      refresh: [0, 10_000, 20_000, 30_000],
-      otherCash: [5_000, 0, 0, 0]
+      refresh: [0, 0, 0, 0],
+      otherCash: [0, 0, 0, 0]
     });
     expect(root.querySelectorAll.mock.calls.map(([selector]) => selector)).toEqual([
       "input.vesting",
@@ -68,7 +68,8 @@ describe("readCompensationInputs", () => {
       growth: 0,
       bonusRate: 0,
       target: 0,
-      stockGrant: 0
+      stockGrant: 0,
+      stockAppreciation: 0
     });
   });
 
@@ -78,16 +79,17 @@ describe("readCompensationInputs", () => {
     expect(() => readCompensationInputs(root)).toThrow("Missing calculator input: #currency");
   });
 
-  it("keeps exactly four input controls per yearly field in the shipped page", () => {
+  it("keeps exactly four vesting and signing inputs in the shipped page", () => {
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     const inputTags = [...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => tag);
 
-    Object.keys(yearlyValues).forEach((selector) => {
-      const className = selector.replace("input.", "");
+    ["vesting", "signon"].forEach((className) => {
       const matchingInputs = inputTags.filter((tag) => (
         new RegExp(`class="[^"]*\\b${className}\\b[^"]*"`).test(tag)
       ));
-      expect(matchingInputs, selector).toHaveLength(4);
+      expect(matchingInputs, className).toHaveLength(4);
     });
+    expect(inputTags.some((tag) => /\brefresh\b/.test(tag) && /type="range"/.test(tag))).toBe(false);
+    expect(inputTags.some((tag) => /\bother-cash\b/.test(tag))).toBe(false);
   });
 });

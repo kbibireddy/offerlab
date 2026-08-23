@@ -34,11 +34,22 @@ export function vestingYearCount(vesting) {
   return lastPositiveIndex >= 0 ? lastPositiveIndex + 1 : YEAR_COUNT;
 }
 
+export function appreciatedEquityValue(grant, appreciationRate, yearIndex) {
+  requireFiniteNonNegative("grant", grant);
+  requireFiniteNonNegative("appreciationRate", appreciationRate);
+  if (!Number.isInteger(yearIndex) || yearIndex < 0) {
+    throw new RangeError("yearIndex must be a non-negative integer.");
+  }
+  // Year 1 (index 0) uses grant-date value; each later year compounds one more full year.
+  return roundMoney(grant * Math.pow(1 + appreciationRate, yearIndex));
+}
+
 export function calculateCompensationYears(input, overrides = {}) {
   requireFiniteNonNegative("base", input.base);
   requireFiniteNonNegative("growth", input.growth);
   requireFiniteNonNegative("bonusRate", input.bonusRate);
   requireFiniteNonNegative("stockGrant", input.stockGrant);
+  requireFiniteNonNegative("stockAppreciation", input.stockAppreciation ?? 0);
   requireYearValues("vesting", input.vesting);
   requireYearValues("signon", input.signon);
   requireYearValues("refresh", input.refresh);
@@ -47,6 +58,7 @@ export function calculateCompensationYears(input, overrides = {}) {
   const startingBase = overrides.base ?? input.base;
   const equityGrant = overrides.equity ?? input.stockGrant;
   const firstYearSigningBonus = overrides.signon;
+  const appreciationRate = input.stockAppreciation ?? 0;
   requireFiniteNonNegative("startingBase", startingBase);
   requireFiniteNonNegative("equityGrant", equityGrant);
   if (firstYearSigningBonus !== undefined) {
@@ -56,7 +68,8 @@ export function calculateCompensationYears(input, overrides = {}) {
   return Array.from({ length: YEAR_COUNT }, (_, index) => {
     const base = roundMoney(startingBase * Math.pow(1 + input.growth, index));
     const bonus = roundMoney(base * input.bonusRate);
-    const stock = roundMoney(equityGrant * (input.vesting[index] / 100));
+    const appreciatedGrant = appreciatedEquityValue(equityGrant, appreciationRate, index);
+    const stock = roundMoney(appreciatedGrant * (input.vesting[index] / 100));
     const signon = index === 0 && firstYearSigningBonus !== undefined
       ? firstYearSigningBonus
       : input.signon[index];
@@ -69,6 +82,7 @@ export function calculateCompensationYears(input, overrides = {}) {
       signon,
       refresh,
       otherCash,
+      appreciatedGrant,
       total: roundMoney(base + bonus + stock + signon + refresh + otherCash)
     };
   });
@@ -152,8 +166,7 @@ export function scenarioMetricValue(input, base, equity, signon, metric) {
     return roundMoney(totals.reduce((sum, value) => sum + value, 0) / YEAR_COUNT);
   }
   if (metric === "annualized") {
-    // Levels.fyi-style annual TC: Year 1 base + bonus + grant / vesting years.
-    // Signing bonus, refresh, and other cash are excluded from this quote.
+    // Levels-style quote at grant FMV: ignores YoY stock appreciation.
     const y1 = years[0];
     const annualEquity = equity / vestingYearCount(input.vesting);
     return roundMoney(y1.base + y1.bonus + annualEquity);
