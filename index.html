@@ -778,23 +778,27 @@
     .scenario-charts {
       display: grid;
       min-width: 0;
+      width: 100%;
+      max-width: none;
       grid-template-columns: minmax(0, 1fr);
       gap: 14px;
-      margin-bottom: 20px;
+      margin: 8px 0 20px;
     }
 
     .scenario-chart {
       min-width: 0;
+      width: 100%;
       padding: 16px;
       border: 1px solid var(--line);
       border-radius: 14px;
+      background: #faf9f3;
     }
 
     .scenario-chart canvas {
       display: block;
       width: 100%;
       max-width: 100%;
-      height: 280px;
+      height: 340px;
       margin-top: 12px;
     }
 
@@ -802,6 +806,7 @@
 
     .scenario-legend {
       display: flex;
+      flex-wrap: wrap;
       gap: 12px;
       margin-top: 8px;
       color: var(--muted);
@@ -816,9 +821,9 @@
       border-radius: 50%;
     }
 
-    .scenario-legend .below { background: var(--coral); }
-    .scenario-legend .within { background: var(--green-2); }
-    .scenario-legend .above { background: var(--blue); }
+    .scenario-legend .equity { background: var(--blue); }
+    .scenario-legend .base-mix { background: var(--green-2); }
+    .scenario-legend .cash { background: var(--gold); }
 
     .sort-button {
       padding: 2px 0;
@@ -1238,12 +1243,12 @@
         <div class="scenario-charts">
           <div class="scenario-chart">
             <h3>Compensation distribution</h3>
-            <p class="helper">Select a bar to inspect packages in that pay range.</p>
+            <p class="helper">Bars show how many packages land in each pay range. Color shows what dominates: equity, base, or cash (signing).</p>
             <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a bar to filter the table."></canvas>
             <div class="scenario-legend">
-              <span><i class="below"></i>Below</span>
-              <span><i class="within"></i>Within target</span>
-              <span><i class="above"></i>Above</span>
+              <span><i class="equity"></i>Equity maxed</span>
+              <span><i class="base-mix"></i>Base maxed</span>
+              <span><i class="cash"></i>Cash maxed</span>
             </div>
           </div>
         </div>
@@ -1625,9 +1630,8 @@
       });
     }
 
-    function canvasContext(canvas) {
+    function canvasContext(canvas, height = 340) {
       const width = Math.max(1, canvas.getBoundingClientRect().width);
-      const height = 280;
       const ratio = window.devicePixelRatio || 1;
       canvas.width = width * ratio;
       canvas.height = height * ratio;
@@ -1638,26 +1642,26 @@
 
     function drawScenarioHistogram(state) {
       const canvas = $("#scenarioHistogram");
-      const { context, width, height } = canvasContext(canvas);
+      const { context, width, height } = canvasContext(canvas, 340);
       const padding = { top: 12, right: 12, bottom: 34, left: 42 };
       const plotWidth = width - padding.left - padding.right;
       const plotHeight = height - padding.top - padding.bottom;
-      const histogram = buildHistogramBins(state.scenarios);
-      const { min, max, binWidth, bins } = histogram;
+      const histogram = buildHistogramBins(state.scenarios, 24, "mix");
+      const { min, max, binWidth, bins, categories } = histogram;
       const binCount = bins.length;
       const largest = Math.max(...bins.map((bin) => bin.total), 1);
       const barWidth = plotWidth / binCount;
       histogramGeometry = { min, max, binWidth, binCount, padding, barWidth, plotWidth };
 
-      const colors = { below: "#ed765e", within: "#26765b", above: "#4f76a8" };
+      const colors = { equity: "#4f76a8", base: "#26765b", cash: "#d7a53d" };
       bins.forEach((bin, index) => {
         const barHeight = (bin.total / largest) * plotHeight;
         let segmentBottom = padding.top + plotHeight;
-        ["below", "within", "above"].forEach((status) => {
-          const segmentHeight = bin.total ? (bin[status] / bin.total) * barHeight : 0;
+        categories.forEach((category) => {
+          const segmentHeight = bin.total ? (bin[category] / bin.total) * barHeight : 0;
           segmentBottom -= segmentHeight;
-          context.fillStyle = colors[status];
-          context.globalAlpha = .82;
+          context.fillStyle = colors[category];
+          context.globalAlpha = .88;
           context.fillRect(padding.left + index * barWidth + 1, segmentBottom, Math.max(1, barWidth - 2), segmentHeight);
         });
         if (scenarioView.selectedBin?.index === index) {

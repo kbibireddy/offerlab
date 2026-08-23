@@ -190,6 +190,22 @@ export function validateScenarioConfig(config, limit = DEFAULT_SCENARIO_LIMIT) {
   return { valid: errors.length === 0, errors, combinationCount: failedDimension ? 0 : combinationCount };
 }
 
+export function classifyPackageMix(base, equity, signon, bonusRate, vesting) {
+  requireFiniteNonNegative("base", base);
+  requireFiniteNonNegative("equity", equity);
+  requireFiniteNonNegative("signon", signon);
+  requireFiniteNonNegative("bonusRate", bonusRate);
+  const bonus = roundMoney(base * bonusRate);
+  const annualEquity = roundMoney(equity / vestingYearCount(vesting));
+  // Cash-maxed when signing bonus is the largest lever being swept.
+  if (signon >= annualEquity && signon >= base) return "cash";
+  // Equity-maxed: annualized equity beats base and bonus.
+  if (annualEquity > base && annualEquity > bonus) return "equity";
+  // Base-maxed: base beats annualized equity and bonus.
+  if (base > annualEquity && base > bonus) return "base";
+  return "cash";
+}
+
 export function generateScenarios(input, config, limit = DEFAULT_SCENARIO_LIMIT) {
   const validation = validateScenarioConfig(config, limit);
   if (!validation.valid) throw new RangeError(validation.errors.join(" "));
@@ -216,6 +232,7 @@ export function generateScenarios(input, config, limit = DEFAULT_SCENARIO_LIMIT)
           total,
           year1Equity: roundMoney(equity * (input.vesting[0] / 100)),
           annualizedEquity: roundMoney(equity / vestYears),
+          mix: classifyPackageMix(base, equity, signon, input.bonusRate, input.vesting),
           status: comparison.status,
           difference: comparison.difference,
           carryIn
@@ -241,30 +258,40 @@ export function scenarioExtent(scenarios, key) {
   return { min, max };
 }
 
-export function buildHistogramBins(scenarios, requestedBinCount = 24) {
+export function buildHistogramBins(scenarios, requestedBinCount = 24, categoryKey = "status") {
   if (!Number.isInteger(requestedBinCount) || requestedBinCount < 1) {
     throw new RangeError("requestedBinCount must be a positive integer.");
+  }
+  const categories = categoryKey === "mix"
+    ? ["equity", "base", "cash"]
+    : ["below", "within", "above"];
+  if (!["status", "mix"].includes(categoryKey)) {
+    throw new RangeError(`Unsupported histogram category: ${categoryKey}.`);
   }
   const { min, max } = scenarioExtent(scenarios, "total");
   const binCount = max === min ? 1 : requestedBinCount;
   const binWidth = max === min ? 1 : (max - min) / binCount;
-  const bins = Array.from({ length: binCount }, (_, index) => ({
-    index,
-    min: min + index * binWidth,
-    max: index === binCount - 1 ? max : min + (index + 1) * binWidth,
-    below: 0,
-    within: 0,
-    above: 0,
-    total: 0
-  }));
+  const bins = Array.from({ length: binCount }, (_, index) => {
+    const bin = {
+      index,
+      min: min + index * binWidth,
+      max: index === binCount - 1 ? max : min + (index + 1) * binWidth,
+      total: 0
+    };
+    categories.forEach((category) => {
+      bin[category] = 0;
+    });
+    return bin;
+  });
 
   scenarios.forEach((scenario) => {
     const index = Math.min(binCount - 1, Math.floor((scenario.total - min) / binWidth));
-    if (!["below", "within", "above"].includes(scenario.status)) {
-      throw new RangeError(`Unsupported scenario status: ${scenario.status}.`);
+    const category = scenario[categoryKey];
+    if (!categories.includes(category)) {
+      throw new RangeError(`Unsupported scenario ${categoryKey}: ${category}.`);
     }
-    bins[index][scenario.status]++;
+    bins[index][category]++;
     bins[index].total++;
   });
-  return { min, max, binWidth, bins };
+  return { min, max, binWidth, bins, categories, categoryKey };
 }

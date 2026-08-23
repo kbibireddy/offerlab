@@ -4,6 +4,7 @@ import {
   buildHistogramBins,
   buildSteppedValues,
   calculateCompensationYears,
+  classifyPackageMix,
   compareToTarget,
   DEFAULT_SCENARIO_LIMIT,
   generateScenarios,
@@ -355,12 +356,26 @@ describe("scenario aggregation", () => {
 
   it("builds histogram bins without losing scenarios or statuses", () => {
     const histogram = buildHistogramBins(scenarios, 2);
-    expect(histogram).toMatchObject({ min: 100, max: 200, binWidth: 50 });
+    expect(histogram).toMatchObject({ min: 100, max: 200, binWidth: 50, categoryKey: "status" });
     expect(histogram.bins).toHaveLength(2);
     expect(histogram.bins.reduce((sum, bin) => sum + bin.total, 0)).toBe(scenarios.length);
     expect(histogram.bins.reduce((sum, bin) => sum + bin.below, 0)).toBe(1);
     expect(histogram.bins.reduce((sum, bin) => sum + bin.within, 0)).toBe(1);
     expect(histogram.bins.reduce((sum, bin) => sum + bin.above, 0)).toBe(2);
+  });
+
+  it("builds composition histogram bins for equity, base, and cash mixes", () => {
+    const mixed = [
+      { total: 100, mix: "equity" },
+      { total: 150, mix: "base" },
+      { total: 200, mix: "cash" },
+      { total: 200, mix: "equity" }
+    ];
+    const histogram = buildHistogramBins(mixed, 2, "mix");
+    expect(histogram.categories).toEqual(["equity", "base", "cash"]);
+    expect(histogram.bins.reduce((sum, bin) => sum + bin.equity, 0)).toBe(2);
+    expect(histogram.bins.reduce((sum, bin) => sum + bin.base, 0)).toBe(1);
+    expect(histogram.bins.reduce((sum, bin) => sum + bin.cash, 0)).toBe(1);
   });
 
   it("uses one meaningful bin when all totals are equal", () => {
@@ -377,6 +392,15 @@ describe("scenario aggregation", () => {
     expect(() => scenarioExtent([{ total: -1 }], "total")).toThrow("scenario.total");
     expect(() => buildHistogramBins(scenarios, 0)).toThrow("positive integer");
     expect(() => buildHistogramBins([{ total: 1, status: "unknown" }])).toThrow("Unsupported scenario status");
+    expect(() => buildHistogramBins([{ total: 1, mix: "unknown" }], 24, "mix")).toThrow("Unsupported scenario mix");
+  });
+});
+
+describe("classifyPackageMix", () => {
+  it("flags equity, base, and cash dominated packages", () => {
+    expect(classifyPackageMix(180_000, 1_200_000, 0, 0.15, [10, 10, 40, 40])).toBe("equity");
+    expect(classifyPackageMix(300_000, 200_000, 0, 0.1, [25, 25, 25, 25])).toBe("base");
+    expect(classifyPackageMix(180_000, 200_000, 250_000, 0.15, [10, 10, 40, 40])).toBe("cash");
   });
 });
 
