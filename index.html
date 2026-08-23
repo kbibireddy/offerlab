@@ -213,8 +213,10 @@
     }
 
     .toolbar-target input {
-      width: 7.25rem;
-      min-width: 0;
+      box-sizing: border-box;
+      width: 6.75rem;
+      max-width: 6.75rem;
+      flex: 0 0 6.75rem;
       height: 40px;
       padding: 8px 10px;
       border: 1px solid var(--line);
@@ -224,6 +226,14 @@
       font-size: .95rem;
       font-weight: 850;
       font-variant-numeric: tabular-nums;
+      text-align: right;
+      appearance: textfield;
+    }
+
+    .toolbar-target input::-webkit-outer-spin-button,
+    .toolbar-target input::-webkit-inner-spin-button {
+      margin: 0;
+      appearance: none;
     }
 
     .toolbar-target input:focus {
@@ -1031,7 +1041,9 @@
 
       .toolbar-target input {
         width: 100%;
+        max-width: none;
         flex: 1 1 auto;
+        text-align: right;
       }
 
       .reset {
