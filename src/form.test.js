@@ -14,7 +14,7 @@ const scalarValues = {
 
 const yearlyValues = {
   "input.vesting": ["10", "10", "40", "40"],
-  "input.signon": ["100000", "0", "0", "0"]
+  "input.signon": ["200000", "200000", "0", "0"]
 };
 
 function rootFixture() {
@@ -41,7 +41,7 @@ describe("readCompensationInputs", () => {
       stockGrant: 800_000,
       stockAppreciation: 0.02,
       vesting: [10, 10, 40, 40],
-      signon: [100_000, 0, 0, 0],
+      signon: [200_000, 200_000, 0, 0],
       refresh: [0, 0, 0, 0],
       otherCash: [0, 0, 0, 0]
     });
@@ -84,12 +84,27 @@ describe("readCompensationInputs", () => {
     const inputTags = [...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => tag);
 
     ["vesting", "signon"].forEach((className) => {
-      const matchingInputs = inputTags.filter((tag) => (
-        new RegExp(`class="[^"]*\\b${className}\\b[^"]*"`).test(tag)
-      ));
+      const matchingInputs = inputTags.filter((tag) => {
+        const classMatch = tag.match(/\bclass="([^"]*)"/);
+        if (!classMatch) return false;
+        const classes = classMatch[1].split(/\s+/);
+        return classes.includes(className) && /type="range"/.test(tag);
+      });
       expect(matchingInputs, className).toHaveLength(4);
     });
     expect(inputTags.some((tag) => /\brefresh\b/.test(tag) && /type="range"/.test(tag))).toBe(false);
     expect(inputTags.some((tag) => /\bother-cash\b/.test(tag))).toBe(false);
+  });
+
+  it("ships signing-bonus link checkboxes beside each year", () => {
+    const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    const inputTags = [...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => tag);
+    const linkBoxes = inputTags.filter((tag) => /\bsignon-link\b/.test(tag) && /type="checkbox"/.test(tag));
+    expect(linkBoxes).toHaveLength(4);
+
+    const signonDefaults = [...html.matchAll(/class="signon"[^>]*value="(\d+)"|value="(\d+)"[^>]*class="signon"/g)]
+      .map((match) => Number(match[1] || match[2]));
+    expect(signonDefaults).toEqual([200000, 200000, 0, 0]);
+    expect(html.includes("signon-row")).toBe(true);
   });
 });

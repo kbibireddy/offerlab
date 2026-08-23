@@ -439,6 +439,57 @@
 
     .year-inputs label { text-align: left; }
 
+    .signon-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      padding: 8px 10px 6px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+    }
+
+    .signon-row.is-link-pending {
+      border-color: color-mix(in srgb, var(--green-2) 28%, transparent);
+      background: color-mix(in srgb, var(--green-2) 5%, transparent);
+    }
+
+    .signon-row.is-linked {
+      border-color: color-mix(in srgb, var(--green-2) 42%, transparent);
+      background: color-mix(in srgb, var(--green-2) 9%, white);
+      box-shadow: inset 3px 0 0 var(--green-2);
+    }
+
+    .signon-link-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.35rem;
+      margin-top: 1.55rem;
+      padding: 0;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .signon-link-toggle input {
+      width: 1.05rem;
+      height: 1.05rem;
+      margin: 0;
+      accent-color: var(--green-2);
+      cursor: pointer;
+    }
+
+    .signon-row.is-linked .signon-link-toggle,
+    .signon-row.is-link-pending .signon-link-toggle {
+      color: var(--green-2);
+    }
+
+    .signon-row .money {
+      min-width: 0;
+    }
+
     .results {
       display: grid;
       min-width: 0;
@@ -1113,11 +1164,24 @@
 
         <details class="section">
           <summary><h3>Signing bonus by year</h3></summary>
+          <p class="helper" id="signonLinkHelper">Optional: check two or more years to keep those signing amounts linked and moving together.</p>
           <div class="year-inputs" id="signonInputs">
-            <label class="money">Year 1<input class="signon" type="range" min="0" max="1000000" step="1000" value="100000"></label>
-            <label class="money">Year 2<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 3<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
-            <label class="money">Year 4<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
+            <div class="signon-row">
+              <label class="signon-link-toggle"><input class="signon-link" type="checkbox" aria-label="Link Year 1 signing bonus"></label>
+              <label class="money">Year 1<input class="signon" type="range" min="0" max="1000000" step="1000" value="200000"></label>
+            </div>
+            <div class="signon-row">
+              <label class="signon-link-toggle"><input class="signon-link" type="checkbox" aria-label="Link Year 2 signing bonus"></label>
+              <label class="money">Year 2<input class="signon" type="range" min="0" max="1000000" step="1000" value="200000"></label>
+            </div>
+            <div class="signon-row">
+              <label class="signon-link-toggle"><input class="signon-link" type="checkbox" aria-label="Link Year 3 signing bonus"></label>
+              <label class="money">Year 3<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
+            </div>
+            <div class="signon-row">
+              <label class="signon-link-toggle"><input class="signon-link" type="checkbox" aria-label="Link Year 4 signing bonus"></label>
+              <label class="money">Year 4<input class="signon" type="range" min="0" max="1000000" step="1000" value="0"></label>
+            </div>
           </div>
         </details>
       </aside>
@@ -1289,10 +1353,11 @@
       stockGrant: 800000,
       stockAppreciation: 2,
       vesting: [10, 10, 40, 40],
-      signon: [100000, 0, 0, 0],
+      signon: [200000, 200000, 0, 0],
       refresh: [0, 0, 0, 0],
       otherCash: [0, 0, 0, 0]
     };
+    let syncingSignonLinks = false;
 
     const $ = (selector) => document.querySelector(selector);
     const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -1444,7 +1509,11 @@
           editor.className = "slider-number-input";
           editor.min = slider.min;
           editor.step = slider.step || "any";
-          editor.setAttribute("aria-label", `Enter value for ${label.firstChild?.textContent?.trim() || "slider"}`);
+          const labelText = [...label.childNodes]
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => node.textContent.trim())
+            .find(Boolean) || "slider";
+          editor.setAttribute("aria-label", `Enter value for ${labelText}`);
           const applyEnteredValue = () => {
             const entered = Number(editor.value);
             if (!Number.isFinite(entered)) {
@@ -1716,6 +1785,74 @@
       }
     }
 
+    function signonRows() {
+      return $$("#signonInputs .signon-row");
+    }
+
+    function linkedSignonSliders() {
+      return signonRows()
+        .filter((row) => row.querySelector("input.signon-link")?.checked)
+        .map((row) => row.querySelector("input.signon"))
+        .filter(Boolean);
+    }
+
+    function refreshSignonLinkStyles() {
+      const linkedRows = signonRows().filter((row) => row.querySelector("input.signon-link")?.checked);
+      const linkedTogether = linkedRows.length >= 2;
+      signonRows().forEach((row) => {
+        const checked = Boolean(row.querySelector("input.signon-link")?.checked);
+        row.classList.toggle("is-linked", checked && linkedTogether);
+        row.classList.toggle("is-link-pending", checked && !linkedTogether);
+      });
+      const helper = $("#signonLinkHelper");
+      if (!helper) return;
+      if (linkedTogether) {
+        helper.textContent = `${linkedRows.length} years linked — moving any linked slider updates the others.`;
+      } else if (linkedRows.length === 1) {
+        helper.textContent = "Check another year to link it with this one.";
+      } else {
+        helper.textContent = "Optional: check two or more years to keep those signing amounts linked and moving together.";
+      }
+    }
+
+    function syncLinkedSignonSliders(source) {
+      if (syncingSignonLinks || !source) return;
+      const linked = linkedSignonSliders();
+      if (linked.length < 2 || !linked.includes(source)) return;
+
+      syncingSignonLinks = true;
+      try {
+        const value = source.value;
+        const max = Number(source.max) || 0;
+        linked.forEach((slider) => {
+          if (slider === source) return;
+          if (max > (Number(slider.max) || 0)) slider.max = source.max;
+          slider.value = value;
+          const editor = slider.closest("label")?.querySelector(".slider-number-input");
+          if (editor && document.activeElement !== editor) editor.value = value;
+          const min = Number(slider.min) || 0;
+          const currentMax = Number(slider.max) || 100;
+          const current = Number(slider.value) || 0;
+          const progress = currentMax === min ? 0 : ((current - min) / (currentMax - min)) * 100;
+          slider.style.setProperty("--progress", `${progress}%`);
+        });
+      } finally {
+        syncingSignonLinks = false;
+      }
+    }
+
+    function onSignonLinkChange(checkbox) {
+      refreshSignonLinkStyles();
+      const linked = linkedSignonSliders();
+      if (!checkbox.checked || linked.length < 2) return;
+
+      const rowSlider = checkbox.closest(".signon-row")?.querySelector("input.signon");
+      const anchor = linked.find((slider) => slider !== rowSlider) || linked[0];
+      if (!anchor || !rowSlider) return;
+      syncLinkedSignonSliders(anchor);
+      calculate();
+    }
+
     function reset() {
       invalidateScenarioResults("Inputs were reset. Run the scenarios again to refresh the results.");
       $("#currency").value = defaults.currency;
@@ -1727,10 +1864,28 @@
       $("#stockAppreciation").value = defaults.stockAppreciation;
       $$("input.vesting").forEach((element, index) => element.value = defaults.vesting[index]);
       $$("input.signon").forEach((element, index) => element.value = defaults.signon[index]);
+      $$("input.signon-link").forEach((element) => {
+        element.checked = false;
+      });
+      refreshSignonLinkStyles();
       calculate();
     }
 
-    $$("input, select").forEach((input) => input.addEventListener("input", calculate));
+    $$("input, select").forEach((input) => {
+      if (input.classList.contains("signon-link")) return;
+      if (input.classList.contains("signon")) {
+        input.addEventListener("input", () => {
+          syncLinkedSignonSliders(input);
+          calculate();
+        });
+        return;
+      }
+      input.addEventListener("input", calculate);
+    });
+    $$("input.signon-link").forEach((checkbox) => {
+      checkbox.addEventListener("change", () => onSignonLinkChange(checkbox));
+    });
+    refreshSignonLinkStyles();
     $("#resetButton").addEventListener("click", reset);
     $$(".workspace-switch button").forEach((button) => {
       button.addEventListener("click", () => setWorkspace(button.dataset.workspace));
