@@ -147,6 +147,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
       margin-bottom: 22px;
       padding: 8px;
@@ -159,9 +160,9 @@
     .workspace-switch {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      flex: 1 1 auto;
+      flex: 1 1 280px;
       min-width: 0;
-      max-width: 520px;
+      max-width: 420px;
       padding: 4px;
       border-radius: 11px;
       background: #e8e9e1;
@@ -182,6 +183,46 @@
       color: white;
       background: var(--green);
       box-shadow: 0 3px 10px rgba(23, 79, 61, .18);
+    }
+
+    .toolbar-target {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 220px;
+      min-width: 0;
+      max-width: 320px;
+      margin: 0;
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: .74rem;
+      font-weight: 750;
+    }
+
+    .toolbar-target span {
+      flex: 0 1 auto;
+      line-height: 1.2;
+    }
+
+    .toolbar-target input {
+      flex: 1 1 auto;
+      width: 7.5rem;
+      min-width: 6.5rem;
+      height: 40px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: white;
+      font-size: .95rem;
+      font-weight: 850;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toolbar-target input:focus {
+      border-color: var(--green-2);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(38, 118, 91, .13);
     }
 
     .layout {
@@ -895,14 +936,14 @@
       }
 
       .workspace-toolbar {
-        align-items: center;
-        flex-direction: row;
+        align-items: stretch;
+        flex-direction: column;
         gap: 8px;
         padding: 6px;
       }
 
       .workspace-switch {
-        width: auto;
+        width: 100%;
         max-width: none;
         flex: 1 1 auto;
       }
@@ -913,8 +954,18 @@
         font-size: .82rem;
       }
 
+      .toolbar-target {
+        max-width: none;
+        width: 100%;
+        flex: 1 1 auto;
+      }
+
+      .toolbar-target input {
+        width: 100%;
+      }
+
       .reset {
-        width: auto;
+        width: 100%;
         flex: 0 0 auto;
         margin-top: 0;
         min-height: 38px;
@@ -987,6 +1038,10 @@
         <button class="active" id="compensationTab" data-workspace="compensation" role="tab" aria-selected="true" aria-controls="compensationWorkspace" type="button">Compensation</button>
         <button id="simulationTab" data-workspace="simulation" role="tab" aria-selected="false" aria-controls="simulationWorkspace" type="button">Simulation</button>
       </div>
+      <label class="toolbar-target" for="target">
+        <span>Target annual</span>
+        <input id="target" type="number" min="0" max="5000000" step="5000" value="550000" inputmode="numeric">
+      </label>
       <button class="reset" id="resetButton" type="button" aria-label="Reset numbers">Reset</button>
     </nav>
 
@@ -1027,9 +1082,6 @@
             </label>
             <label>Target bonus (% of base)
               <div class="input-wrap"><input class="percent" id="bonusRate" type="range" min="0" max="100" step=".5" value="15"></div>
-            </label>
-            <label>Target annual compensation
-              <div class="input-wrap"><input id="target" type="range" min="0" max="2000000" step="10000" value="500000"></div>
             </label>
           </div>
         </details>
@@ -1255,7 +1307,7 @@
       base: 200000,
       growth: 3,
       bonusRate: 15,
-      target: 500000,
+      target: 550000,
       stockGrant: 800000,
       vesting: [10, 10, 40, 40],
       signon: [100000, 0, 0, 0],

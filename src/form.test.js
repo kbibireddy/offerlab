@@ -7,7 +7,7 @@ const scalarValues = {
   "#base": "200000",
   "#growth": "3",
   "#bonusRate": "15",
-  "#target": "500000",
+  "#target": "550000",
   "#stockGrant": "800000"
 };
 
@@ -38,7 +38,7 @@ describe("readCompensationInputs", () => {
       base: 200_000,
       growth: 0.03,
       bonusRate: 0.15,
-      target: 500_000,
+      target: 550_000,
       stockGrant: 800_000,
       vesting: [10, 10, 40, 40],
       signon: [100_000, 0, 0, 0],
