@@ -778,7 +778,7 @@
     .scenario-charts {
       display: grid;
       min-width: 0;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 14px;
       margin-bottom: 20px;
     }
@@ -1237,19 +1237,14 @@
 
         <div class="scenario-charts">
           <div class="scenario-chart">
-            <h3>Base salary vs. selected compensation metric</h3>
-            <p class="helper">Each point is one package. Color shows its position relative to your target band.</p>
-            <canvas id="scenarioScatter" role="img" aria-label="Scatter plot of base salary against the selected compensation metric"></canvas>
+            <h3>Compensation distribution</h3>
+            <p class="helper">Select a bar to inspect packages in that pay range.</p>
+            <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a bar to filter the table."></canvas>
             <div class="scenario-legend">
               <span><i class="below"></i>Below</span>
               <span><i class="within"></i>Within target</span>
               <span><i class="above"></i>Above</span>
             </div>
-          </div>
-          <div class="scenario-chart">
-            <h3>Compensation distribution</h3>
-            <p class="helper">Select a bar to inspect scenarios in that compensation range.</p>
-            <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a bar to filter the table."></canvas>
           </div>
         </div>
 
@@ -1295,7 +1290,6 @@
       buildHistogramBins,
       calculateCompensationYears,
       generateScenarios,
-      scenarioExtent,
       summarizeCompensation,
       validateScenarioConfig,
       vestingTotal
@@ -1573,7 +1567,6 @@
 
       renderScenarioTable(state);
       $("#scenarioResults").classList.add("visible");
-      drawScenarioScatter(state);
       drawScenarioHistogram(state);
     }
 
@@ -1641,57 +1634,6 @@
       const context = canvas.getContext("2d");
       context.scale(ratio, ratio);
       return { context, width, height };
-    }
-
-    function drawScenarioScatter(state) {
-      const canvas = $("#scenarioScatter");
-      const { context, width, height } = canvasContext(canvas);
-      const padding = { top: 12, right: 12, bottom: 34, left: 58 };
-      const plotWidth = width - padding.left - padding.right;
-      const plotHeight = height - padding.top - padding.bottom;
-      const baseExtent = scenarioExtent(state.scenarios, "base");
-      const totalExtent = scenarioExtent(state.scenarios, "total");
-      const minX = baseExtent.min;
-      const maxX = baseExtent.max;
-      const rawMinY = Math.min(totalExtent.min, state.lower);
-      const rawMaxY = Math.max(totalExtent.max, state.upper);
-      const yPadding = Math.max((rawMaxY - rawMinY) * .08, 1);
-      const minY = Math.max(0, rawMinY - yPadding);
-      const maxY = rawMaxY + yPadding;
-      const x = (value) => padding.left + ((value - minX) / Math.max(maxX - minX, 1)) * plotWidth;
-      const y = (value) => padding.top + (1 - (value - minY) / Math.max(maxY - minY, 1)) * plotHeight;
-
-      context.fillStyle = "rgba(38, 118, 91, .1)";
-      context.fillRect(padding.left, y(state.upper), plotWidth, y(state.lower) - y(state.upper));
-      context.strokeStyle = "#d9d8cf";
-      context.fillStyle = "#66736b";
-      context.font = "11px system-ui";
-      context.textAlign = "right";
-      for (let index = 0; index <= 4; index++) {
-        const value = minY + ((maxY - minY) * index / 4);
-        const lineY = y(value);
-        context.beginPath();
-        context.moveTo(padding.left, lineY);
-        context.lineTo(width - padding.right, lineY);
-        context.stroke();
-        context.fillText(compactMoney(value), padding.left - 7, lineY + 4);
-      }
-
-      const colors = { below: "#ed765e", within: "#26765b", above: "#4f76a8" };
-      const sampleStep = Math.max(1, Math.ceil(state.scenarios.length / 16000));
-      for (let index = 0; index < state.scenarios.length; index += sampleStep) {
-        const scenario = state.scenarios[index];
-        context.fillStyle = colors[scenario.status];
-        context.globalAlpha = scenario.status === "within" ? .75 : .35;
-        context.beginPath();
-        context.arc(x(scenario.base), y(scenario.total), scenario.status === "within" ? 2.5 : 1.8, 0, Math.PI * 2);
-        context.fill();
-      }
-      context.globalAlpha = 1;
-      context.textAlign = "center";
-      context.fillStyle = "#66736b";
-      context.fillText(compactMoney(minX), padding.left, height - 10);
-      context.fillText(compactMoney(maxX), width - padding.right, height - 10);
     }
 
     function drawScenarioHistogram(state) {
@@ -1787,7 +1729,6 @@
       });
       if (showSimulation && lastScenarioState) {
         requestAnimationFrame(() => {
-          drawScenarioScatter(lastScenarioState);
           drawScenarioHistogram(lastScenarioState);
         });
       }
@@ -1873,7 +1814,6 @@
     });
     window.addEventListener("resize", () => {
       if (lastScenarioState) {
-        drawScenarioScatter(lastScenarioState);
         drawScenarioHistogram(lastScenarioState);
       }
     });
