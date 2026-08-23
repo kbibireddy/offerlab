@@ -459,12 +459,60 @@ describe("scenario aggregation", () => {
 });
 
 describe("classifyPackageMix", () => {
-  it("flags equity, base, and cash dominated packages", () => {
-    expect(classifyPackageMix(180_000, 1_200_000, 0, 0.15, [10, 10, 40, 40])).toBe("equity");
-    expect(classifyPackageMix(300_000, 200_000, 0, 0.1, [25, 25, 25, 25])).toBe("base");
-    expect(classifyPackageMix(180_000, 200_000, 250_000, 0.15, [10, 10, 40, 40])).toBe("cash");
-    // Residual cash path when bonus exceeds both base and annualized equity.
-    expect(classifyPackageMix(100_000, 320_000, 0, 1.2, [25, 25, 25, 25])).toBe("cash");
+  it("uses Year 1 vested equity when matching first-year total", () => {
+    const source = input({
+      bonusRate: 0,
+      growth: 0,
+      stockAppreciation: 0,
+      vesting: [10, 10, 40, 40],
+      signon: [0, 0, 0, 0]
+    });
+    // 1.2M grant → Y1 vest 120k < 180k base → base-maxed for year1.
+    expect(classifyPackageMix(source, 180_000, 1_200_000, 0, "year1")).toBe("base");
+    // Larger grant → Y1 vest 250k > 180k base → equity-maxed for year1.
+    expect(classifyPackageMix(source, 180_000, 2_500_000, 0, "year1")).toBe("equity");
+    // Signing dominates Year 1 cash.
+    expect(classifyPackageMix(source, 180_000, 800_000, 300_000, "year1")).toBe("cash");
+  });
+
+  it("uses evenly annualized equity when matching typical yearly pay", () => {
+    const source = input({
+      bonusRate: 0,
+      growth: 0,
+      vesting: [10, 10, 40, 40],
+      signon: [0, 0, 0, 0]
+    });
+    // 1.2M / 4 = 300k > 180k base → equity for annualized, even with a back-loaded vest.
+    expect(classifyPackageMix(source, 180_000, 1_200_000, 0, "annualized")).toBe("equity");
+    expect(classifyPackageMix(source, 300_000, 200_000, 0, "annualized")).toBe("base");
+    expect(classifyPackageMix(source, 180_000, 200_000, 250_000, "annualized")).toBe("cash");
+  });
+
+  it("weights uneven vesting across the 4-year average", () => {
+    const source = input({
+      bonusRate: 0,
+      growth: 0,
+      stockAppreciation: 0,
+      vesting: [10, 10, 40, 40],
+      signon: [0, 0, 0, 0]
+    });
+    // Average stock = grant/4 when appreciation is 0 and vest totals 100%.
+    expect(classifyPackageMix(source, 180_000, 1_200_000, 0, "fourYear")).toBe("equity");
+    // Front-loaded vest still averages the same with 0 appreciation, but later-year
+    // appreciation can tip equity ahead of a near-tie base.
+    const appreciated = input({
+      bonusRate: 0,
+      growth: 0,
+      stockAppreciation: 0.2,
+      vesting: [10, 10, 40, 40],
+      signon: [0, 0, 0, 0]
+    });
+    expect(classifyPackageMix(appreciated, 250_000, 800_000, 0, "fourYear")).toBe("equity");
+    expect(classifyPackageMix(source, 250_000, 800_000, 0, "fourYear")).toBe("base");
+  });
+
+  it("rejects unsupported metrics", () => {
+    expect(() => classifyPackageMix(input(), 1, 1, 1, "median")).toThrow("Unsupported metric");
   });
 });
 describe("calculation invariants", () => {

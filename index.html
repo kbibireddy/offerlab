@@ -1314,12 +1314,12 @@
         <div class="scenario-charts">
           <div class="scenario-chart">
             <h3>Compensation distribution</h3>
-            <p class="helper">Bars show how many packages land in each pay range. Color shows what dominates: equity, base, or cash (signing). The green band marks the within-target range. Click a color segment to filter the table to that mix.</p>
+            <p class="helper" id="scenarioMixHelper">Colors compare the largest lever for the selected match metric. Click a color segment to filter the table.</p>
             <canvas id="scenarioHistogram" role="img" tabindex="0" aria-label="Compensation distribution. Select a color segment to filter the table."></canvas>
             <div class="scenario-legend">
-              <span><i class="equity"></i>Equity maxed</span>
-              <span><i class="base-mix"></i>Base maxed</span>
-              <span><i class="cash"></i>Cash maxed</span>
+              <span><i class="equity"></i><span id="legendEquity">Equity maxed</span></span>
+              <span><i class="base-mix"></i><span id="legendBase">Base maxed</span></span>
+              <span><i class="cash"></i><span id="legendCash">Cash maxed</span></span>
             </div>
           </div>
         </div>
@@ -1631,6 +1631,28 @@
         year1: "First-year total is everything paid or vesting in Year 1, including signing bonus.",
         fourYear: "4-year average is cash received across years 1–4, including signing, refresh, and other cash."
       };
+      const mixHints = {
+        annualized: "Colors mark the largest lever in typical yearly pay: equity ÷ vesting years, Year 1 base, or Year 1 signing. The green band is the within-target range.",
+        year1: "Colors mark the largest Year 1 lever: that year’s vested equity (your vesting %), Year 1 base, or signing. The green band is the within-target range.",
+        fourYear: "Colors mark the largest 4-year-average lever: vested equity by year (uneven schedule + appreciation), average base, or signing. The green band is the within-target range."
+      };
+      const mixLegend = {
+        annualized: {
+          equity: "Equity maxed (grant ÷ years)",
+          base: "Base maxed",
+          cash: "Cash maxed (signing)"
+        },
+        year1: {
+          equity: "Equity maxed (Year 1 vest)",
+          base: "Base maxed",
+          cash: "Cash maxed (signing)"
+        },
+        fourYear: {
+          equity: "Equity maxed (4-yr vested avg)",
+          base: "Base maxed",
+          cash: "Cash maxed (signing)"
+        }
+      };
 
       $("#scenarioTested").textContent = state.scenarios.length.toLocaleString();
       $("#scenarioBelow").textContent = counts.below.toLocaleString();
@@ -1638,6 +1660,11 @@
       $("#scenarioAbove").textContent = counts.above.toLocaleString();
       $("#scenarioMetricHeading").textContent = metricLabels[state.metric];
       $("#scenarioAssumptions").textContent = metricHints[state.metric];
+      $("#scenarioMixHelper").textContent = mixHints[state.metric];
+      const legend = mixLegend[state.metric];
+      $("#legendEquity").textContent = legend.equity;
+      $("#legendBase").textContent = legend.base;
+      $("#legendCash").textContent = legend.cash;
 
       const carryIn = state.scenarios[0]?.carryIn;
       const carryParts = [];

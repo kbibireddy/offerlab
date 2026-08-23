@@ -203,19 +203,36 @@ export function validateScenarioConfig(config, limit = DEFAULT_SCENARIO_LIMIT) {
   return { valid: errors.length === 0, errors, combinationCount: failedDimension ? 0 : combinationCount };
 }
 
-export function classifyPackageMix(base, equity, signon, bonusRate, vesting) {
+export function classifyPackageMix(input, base, equity, signon, metric = "annualized") {
+  if (!METRICS.has(metric)) throw new RangeError(`Unsupported metric: ${metric}.`);
   requireFiniteNonNegative("base", base);
   requireFiniteNonNegative("equity", equity);
   requireFiniteNonNegative("signon", signon);
-  requireFiniteNonNegative("bonusRate", bonusRate);
-  const bonus = roundMoney(base * bonusRate);
-  const annualEquity = roundMoney(equity / vestingYearCount(vesting));
-  // Cash-maxed when signing bonus is the largest lever being swept.
-  if (signon >= annualEquity && signon >= base) return "cash";
-  // Equity-maxed: annualized equity beats base and bonus.
-  if (annualEquity > base && annualEquity > bonus) return "equity";
-  // Base-maxed: base beats annualized equity and bonus.
-  if (base > annualEquity && base > bonus) return "base";
+
+  const years = calculateCompensationYears(input, { base, equity, signon });
+  let equityPart;
+  let basePart;
+  let cashPart;
+
+  if (metric === "year1") {
+    // First-year total: Year 1 vested equity uses the uneven vesting share.
+    equityPart = years[0].stock;
+    basePart = years[0].base;
+    cashPart = years[0].signon;
+  } else if (metric === "fourYear") {
+    // 4-year average: sum actual vested stock (schedule + appreciation), base, and signing.
+    equityPart = roundMoney(years.reduce((sum, year) => sum + year.stock, 0) / YEAR_COUNT);
+    basePart = roundMoney(years.reduce((sum, year) => sum + year.base, 0) / YEAR_COUNT);
+    cashPart = roundMoney(years.reduce((sum, year) => sum + year.signon, 0) / YEAR_COUNT);
+  } else {
+    // Typical yearly pay matches the metric: evenly annualized grant equity, Y1 base, Y1 signing.
+    equityPart = roundMoney(equity / vestingYearCount(input.vesting));
+    basePart = years[0].base;
+    cashPart = years[0].signon;
+  }
+
+  if (equityPart >= basePart && equityPart >= cashPart) return "equity";
+  if (basePart >= equityPart && basePart >= cashPart) return "base";
   return "cash";
 }
 
@@ -245,7 +262,7 @@ export function generateScenarios(input, config, limit = DEFAULT_SCENARIO_LIMIT)
           total,
           year1Equity: roundMoney(equity * (input.vesting[0] / 100)),
           annualizedEquity: roundMoney(equity / vestYears),
-          mix: classifyPackageMix(base, equity, signon, input.bonusRate, input.vesting),
+          mix: classifyPackageMix(input, base, equity, signon, config.metric),
           status: comparison.status,
           difference: comparison.difference,
           carryIn
