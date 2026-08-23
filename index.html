@@ -1083,10 +1083,10 @@
               <div class="input-wrap"><input id="base" type="range" min="0" max="500000" step="1000" value="200000"></div>
             </label>
             <label>Annual salary growth
-              <div class="input-wrap"><input class="percent" id="growth" type="range" min="0" max="20" step=".5" value="3"></div>
+              <div class="input-wrap"><input class="percent" id="growth" type="range" min="0" max="20" step=".5" value="0"></div>
             </label>
             <label>Target bonus (% of base)
-              <div class="input-wrap"><input class="percent" id="bonusRate" type="range" min="0" max="100" step=".5" value="15"></div>
+              <div class="input-wrap"><input class="percent" id="bonusRate" type="range" min="0" max="100" step=".5" value="0"></div>
             </label>
           </div>
         </details>
@@ -1304,8 +1304,8 @@
     const defaults = {
       currency: "USD",
       base: 200000,
-      growth: 3,
-      bonusRate: 15,
+      growth: 0,
+      bonusRate: 0,
       target: 550000,
       stockGrant: 800000,
       vesting: [10, 10, 40, 40],
