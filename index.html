@@ -1193,14 +1193,14 @@
           <label>Increment<input id="scenarioBaseStep" type="range" min="5000" max="100000" step="5000" value="25000"></label>
         </details>
 
-        <details class="range-card">
+        <details class="range-card" open>
           <summary><h3>Initial equity grant range</h3></summary>
           <label>Minimum<input id="scenarioEquityMin" type="range" min="0" max="5000000" step="10000" value="400000"></label>
           <label>Maximum<input id="scenarioEquityMax" type="range" min="0" max="5000000" step="10000" value="1200000"></label>
           <label>Increment<input id="scenarioEquityStep" type="range" min="10000" max="500000" step="10000" value="100000"></label>
         </details>
 
-        <details class="range-card">
+        <details class="range-card" open>
           <summary><h3>Year 1 signing bonus range</h3></summary>
           <label>Minimum<input id="scenarioSignonMin" type="range" min="0" max="1000000" step="5000" value="0"></label>
           <label>Maximum<input id="scenarioSignonMax" type="range" min="0" max="1000000" step="5000" value="300000"></label>
@@ -1863,6 +1863,15 @@
         drawScenarioHistogram(lastScenarioState);
       }
     });
+
+    function applyInitialRangeCardState() {
+      const narrow = window.matchMedia("(max-width: 720px)").matches;
+      $$("#simulationWorkspace .range-card").forEach((card, index) => {
+        card.open = !narrow || index === 0;
+      });
+    }
+
+    applyInitialRangeCardState();
     calculate();
   </script>
 </body>
