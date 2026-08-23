@@ -1825,14 +1825,22 @@
       const { padding, barWidth, plotWidth, binCount, segments } = histogramGeometry;
       if (clickX < padding.left || clickX > padding.left + plotWidth) return null;
       const index = Math.min(binCount - 1, Math.floor((clickX - padding.left) / barWidth));
-      const hit = segments.find((segment) => (
-        segment.index === index
-        && clickX >= segment.x
-        && clickX <= segment.x + segment.width
-        && clickY >= segment.y
-        && clickY <= segment.y + segment.height
-      ));
-      return { index, mix: hit?.category || null };
+      const candidates = segments.filter((segment) => {
+        if (segment.index !== index) return false;
+        const minHitHeight = Math.max(segment.height, 6);
+        const pad = (minHitHeight - segment.height) / 2;
+        return clickX >= segment.x
+          && clickX <= segment.x + segment.width
+          && clickY >= segment.y - pad
+          && clickY <= segment.y + segment.height + pad;
+      });
+      if (!candidates.length) return null;
+      candidates.sort((a, b) => {
+        const aCenter = a.y + a.height / 2;
+        const bCenter = b.y + b.height / 2;
+        return Math.abs(clickY - aCenter) - Math.abs(clickY - bCenter);
+      });
+      return { index, mix: candidates[0].category };
     }
 
     function invalidateScenarioResults(message) {
